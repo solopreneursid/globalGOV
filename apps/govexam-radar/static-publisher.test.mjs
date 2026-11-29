@@ -147,3 +147,21 @@ test("production SEO assets are scoped to explicit HTTPS canonical origin, previ
  for(const origin of ["http://jobs.example.test","https://jobs.example.test/subpath","https://user@jobs.example.test","https://jobs.example.test:8443"])
   assert.throws(()=>compileCatalogue({...snapshot,origin,indexable:true}),/invalid_origin/);
 });
+
+test("Pages preflight uses live-compatible pagination and enforces the 250 deployment cap",async()=>{
+ const account="69234e51e08d8013980a7ff869746609",token="synthetic-pages-test-token";
+ const project={name:"globalgov-static",production_branch:"main",source:null,domains:["globalgov-static.pages.dev"]};
+ const date=new Date(now).toISOString();
+ const calls=[];
+ const mock=total=>async raw=>{
+  const url=new URL(raw);
+  if(!url.pathname.endsWith("/deployments"))return Response.json({success:true,result:project});
+  const page=Number(url.searchParams.get("page")),size=Number(url.searchParams.get("per_page"));
+  assert.equal(size,25);calls.push(page);
+  const result=Array.from({length:Math.max(0,Math.min(size,total-(page-1)*size))},(_,i)=>({id:"synthetic-"+((page-1)*size+i),created_on:date}));
+  return Response.json({success:true,result,result_info:{page,per_page:size,total_pages:Math.ceil(total/size)}});
+ };
+ const ok=await verifyStaticTarget({account,token,approved:"true",fetcher:mock(249),now});
+ assert.equal(ok.deploymentsThisMonth,249);assert.equal(calls.length,10);
+ await assert.rejects(verifyStaticTarget({account,token,approved:"true",fetcher:mock(250),now}),/monthly_deployment_budget/);
+});
