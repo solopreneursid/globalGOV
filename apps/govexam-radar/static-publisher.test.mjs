@@ -246,3 +246,18 @@ test("scheduled refresh requires a tested exact revision and verifies live snaps
  assert.equal((await checkLiveHealth({mode:"preview",latestDeployment,now,fetcher:response})).healthy,false);
  assert.equal((await checkLiveHealth({mode:"preview",latestDeployment,now,fetcher:async()=>new Response("error",{status:503})})).healthy,false);
 });
+
+test("international official portal directory is accessible without JS and never counted as imported notices",async()=>{
+ const {OFFICIAL_PORTALS,groupOfficialPortals}=await import("./static-official-directory.mjs");
+ const {files,manifest}=compileCatalogue(snapshot);
+ assert.equal(manifest.jobs,snapshot.rows.length);
+ assert.equal(groupOfficialPortals().length,8);
+ assert.equal(OFFICIAL_PORTALS.length,16);
+ const html=files.get("official-portals/index.html");
+ assert.match(html,/not imported vacancies/);
+ assert.match(html,/content="noindex,nofollow"/);
+ for(const p of OFFICIAL_PORTALS)assert.ok(html.includes(p.url.replace(/&/g,"&amp;")));
+ assert.ok(files.get("index.html").includes('href="/official-portals/"'));
+ assert.doesNotMatch(files.get("index/manifest.json"),/official-portals/);
+ assert.doesNotMatch(files.get("sitemap.xml"),/official-portals/);
+});

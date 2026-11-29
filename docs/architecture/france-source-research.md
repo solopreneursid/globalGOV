@@ -15,3 +15,7 @@ Source B: national DGAFP Choisir le Service Public dataset
 NYC retains its existing publication restriction. The modern portal terms and legacy Data Mine notification terms are distinct; applicability is not established. No automatic policy override.
 
 This PR is isolated from main so current preview publication timing and acceptance evidence are not reset. No deployment, D1 writes, paid services, or new credentials are authorized.
+
+Live CI run 46281033672: parser tests passed; both municipal API probes refused robots-disallowed access. This is not evidence that the public open-data licence is invalid; access rules and reuse rights are separate. Do not retry the disallowed path or substitute another hostname serving the same blocked API. The national catalogue may point to the same municipal host; an independent, authorized distribution route must be demonstrated first. No French records imported.
+
+Fallback: add a standalone 16-link, eight-country official recruitment portal directory in the static release candidate. NoJS-accessible, noindex, no effect on imported notice count, no automated retrieval, and no implied current vacancy verification. This is separate from verified listing coverage.
