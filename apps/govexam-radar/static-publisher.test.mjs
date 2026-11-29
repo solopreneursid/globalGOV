@@ -141,7 +141,11 @@ test("production SEO assets are scoped to explicit HTTPS canonical origin, previ
  const jobPath=[...production.files.keys()].find(p=>p.startsWith("job/"));
  const canonical="https://jobs.example.test/"+jobPath.replace(/index\.html$/,"");
  assert.ok(production.files.get(jobPath).includes('rel="canonical" href="'+canonical+'"'));
- assert.ok(production.files.get("sitemap.xml").includes("<loc>"+canonical+"</loc>"));
+ assert.ok(production.files.get("sitemap.xml").includes("<loc>https://jobs.example.test/</loc>"));
+ assert.doesNotMatch(production.files.get("sitemap.xml"),/\/job\/|\/jobs\//);
+ assert.match(production.files.get(jobPath),/content="noindex,nofollow"/);
+ assert.match(production.files.get("index.html"),/content="index,follow"/);
+ assert.match(production.files.get("_headers"),/\/job\/\*\n  X-Robots-Tag: noindex, nofollow/);
  assert.match(production.files.get("404.html"),/noindex,nofollow/);
  assert.doesNotMatch(production.files.get(jobPath),/JobPosting/);
  for(const origin of ["http://jobs.example.test","https://jobs.example.test/subpath","https://user@jobs.example.test","https://jobs.example.test:8443"])

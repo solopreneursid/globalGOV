@@ -2,6 +2,7 @@
 // release via rename. No in-place mutation of an existing published directory.
 import {compileCatalogue} from "./static-publisher.mjs";
 import {acquireSnapshot} from "./static-snapshot.mjs";
+import {PRODUCTION_ORIGIN,verifyProductionCandidate} from "./static-production-candidate.mjs";
 import {mkdir,mkdtemp,writeFile,rename,rm,lstat,readFile,copyFile,realpath} from "node:fs/promises";
 import {createHash} from "node:crypto";
 import {dirname,resolve,join,sep} from "node:path";
@@ -51,5 +52,10 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   const snapshot=mode==="fixture"?JSON.parse(await readFile(input,"utf8")):await acquireSnapshot({account:process.env.CLOUDFLARE_ACCOUNT_ID,token:process.env.GLOBALGOV_D1_READ_TOKEN});
   const manifest=await buildRelease({snapshot,output,previous:process.env.GLOBALGOV_PREVIOUS_RELEASE||null});
   console.log(JSON.stringify(manifest));
+  if(process.env.GLOBALGOV_BUILD_RELEASE_CANDIDATE==="true"){
+   const candidateOutput=output+"-candidate";
+   await buildRelease({snapshot,output:candidateOutput,origin:PRODUCTION_ORIGIN,indexable:true});
+   console.log(JSON.stringify(await verifyProductionCandidate(candidateOutput)));
+  }
  }catch(e){console.error(JSON.stringify({state:"blocked",errorCode:String(e?.message||"build_failed").replace(/[^a-zA-Z0-9_]/g,"_").slice(0,100)}));process.exitCode=1;}
 }

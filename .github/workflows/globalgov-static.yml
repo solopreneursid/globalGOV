@@ -37,7 +37,7 @@ jobs:
           const rows=Array.from({length:3000},(_,i)=>({source_id:"uk-dfe-teaching-vacancies",title:"Synthetic vacancy "+i,employer:"Synthetic school "+i,region:"Test region "+i%12,source_page:"https://teaching-vacancies.service.gov.uk/jobs/synthetic-"+i,closing_at:new Date(now+86400000).toISOString(),last_seen_at:now-60000,review_state:"official_feed_unreviewed",life_status:"open"}));
           writeFileSync(process.env.RUNNER_TEMP+"/fixture.json",JSON.stringify({rows,generatedAt:now,sourceHealthy:true}),{mode:0o600});
           NODE
-          /usr/bin/time -v node apps/govexam-radar/static-build.mjs fixture "$RUNNER_TEMP/globalgov-static" "$RUNNER_TEMP/fixture.json"
+          GLOBALGOV_BUILD_RELEASE_CANDIDATE=true /usr/bin/time -v node apps/govexam-radar/static-build.mjs fixture "$RUNNER_TEMP/globalgov-static" "$RUNNER_TEMP/fixture.json"
           test "$(find "$RUNNER_TEMP/globalgov-static/public/job" -name index.html | wc -l)" -eq 3000
       - name: Save synthetic static preview
         uses: actions/upload-artifact@v4
@@ -95,6 +95,7 @@ jobs:
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.GLOBALGOV_CF_ACCOUNT_ID }}
           GLOBALGOV_D1_READ_TOKEN: ${{ secrets.GLOBALGOV_D1_READ_TOKEN }}
+          GLOBALGOV_BUILD_RELEASE_CANDIDATE: "true"
         run: node apps/govexam-radar/static-build.mjs d1 "$RUNNER_TEMP/globalgov-static"
       - name: Atomically upload static-only preview (never production)
         if: steps.preflight.outputs.due == 'true'
