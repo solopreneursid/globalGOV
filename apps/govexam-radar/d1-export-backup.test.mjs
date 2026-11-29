@@ -37,3 +37,23 @@ test('UK-only export requires explicit profile and preserves distinct audit tabl
   await assert.rejects(verifySqlExport(ukSql,'invalid'),/invalid_d1_backup_profile/);
  }finally{key.fill(0);await rm(dir,{recursive:true,force:true});}
 });
+
+test('owner offline recovery validates and restores both actual-profile exports without exposing keys',async()=>{
+ const {recoverPair}=await import('./d1-recovery-pair.mjs');
+ const {mkdir}=await import('node:fs/promises');
+ const root=await mkdtemp(join(tmpdir(),'globalgov-pair-')),dir=join(root,'backups'),keyPath=join(root,'key.hex');
+ try{
+  await mkdir(dir,{mode:0o700});
+  await writeFile(join(dir,'globalgov-primary.sql'),sql,{mode:0o600});
+  const ukTables=['official_job_notices','uk_mirror_runs','uk_mirror_state','uk_withdrawal_checks'];
+  const uk=Buffer.from(ukTables.map(t=>'CREATE TABLE '+t+'(id INTEGER PRIMARY KEY, value TEXT);').join('\n')+"\nINSERT INTO official_job_notices VALUES(1,'synthetic UK');");
+  await writeFile(join(dir,'globalgov-uk-new.sql'),uk,{mode:0o600});
+  await assert.rejects(recoverPair({directory:dir,keyPath:join(dir,'key.hex')}),/keep_key_outside/);
+  const first=await recoverPair({directory:dir,keyPath});
+  const second=await recoverPair({directory:dir,keyPath});
+  assert.deepEqual(first.receipts,second.receipts);
+  assert.deepEqual(first.receipts.map(r=>r.requiredTables),[12,4]);
+  assert.ok(first.receipts.every(r=>r.integrity==='ok'&&r.notices===1));
+  assert.ok(!JSON.stringify(first).includes((await readFile(keyPath,'utf8')).trim()));
+ }finally{await rm(root,{recursive:true,force:true});}
+});
