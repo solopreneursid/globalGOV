@@ -13,20 +13,20 @@ export async function verifyStaticTarget({account,token,approved,fetcher=fetch,n
  const p=(await read("/"+PROJECT)).result;
  if(p?.name!==PROJECT||p.production_branch===BRANCH||p.source||!Array.isArray(p.domains)||p.domains.some(d=>d!==PROJECT+".pages.dev"))throw Error("unexpected_static_target");
  const month=new Date(now).toISOString().slice(0,7);
- let count=0,complete=false;
+ let count=0,complete=false,latestSuccessfulPreview=0;
  const pageSize=25,maxPages=16;
  const seenIds=new Set();
  for(let page=1;page<=maxPages;page++){
   const d=await read("/"+PROJECT+"/deployments?page="+page+"&per_page="+pageSize);
   if(!Array.isArray(d.result))throw Error("pages_deployment_history_unconfirmed");
-  for(const x of d.result){if(typeof x.id!=="string"||!x.id||seenIds.has(x.id))throw Error("pages_deployment_history_inconsistent");seenIds.add(x.id);if(typeof x.created_on!=="string"||!Number.isFinite(Date.parse(x.created_on)))throw Error("pages_deployment_timestamp_invalid");if(x.created_on.slice(0,7)===month)count++;}
+  for(const x of d.result){if(typeof x.id!=="string"||!x.id||seenIds.has(x.id))throw Error("pages_deployment_history_inconsistent");seenIds.add(x.id);if(typeof x.created_on!=="string"||!Number.isFinite(Date.parse(x.created_on)))throw Error("pages_deployment_timestamp_invalid");if(x.created_on.slice(0,7)===month)count++;if(x.environment==="preview"&&x.latest_stage?.status==="success"&&x.deployment_trigger?.metadata?.branch===BRANCH)latestSuccessfulPreview=Math.max(latestSuccessfulPreview,Date.parse(x.created_on));}
   if(count>=250)throw Error("static_monthly_deployment_budget");
   if(d.result.length>pageSize)throw Error("pages_deployment_history_inconsistent");
   if(d.result_info){const total=Number(d.result_info.total_pages);if(!Number.isSafeInteger(total)||total<0||Number(d.result_info.page)!==page||Number(d.result_info.per_page)!==pageSize)throw Error("pages_deployment_history_unconfirmed");if(total<=page){complete=true;break;}if(d.result.length!==pageSize)throw Error("pages_deployment_history_inconsistent");}
   else if(d.result.length<pageSize){complete=true;break;}
  }
  if(!complete)throw Error("pages_deployment_history_incomplete");
- return {project:PROJECT,branch:BRANCH,deploymentsThisMonth:count,publicationAuthorized:false};
+ return {project:PROJECT,branch:BRANCH,deploymentsThisMonth:count,latestSuccessfulPreview,refreshDue:!latestSuccessfulPreview||now-latestSuccessfulPreview>=165*60000,publicationAuthorized:false};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  try{console.log(JSON.stringify(await verifyStaticTarget({account:process.env.CLOUDFLARE_ACCOUNT_ID,token:process.env.CLOUDFLARE_API_TOKEN,approved:process.env.GLOBALGOV_ZERO_COST_APPROVED})));}catch(e){console.error(JSON.stringify({state:"blocked",errorCode:String(e?.message||"preflight_failed").replace(/[^a-zA-Z0-9_]/g,"_").slice(0,100)}));process.exitCode=1;}

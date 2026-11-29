@@ -7,7 +7,7 @@ on:
     paths: ['apps/govexam-radar/static-*','apps/govexam-radar/zero-cost-*','.github/workflows/globalgov-static.yml']
   workflow_dispatch:
   schedule:
-    - cron: '45 */3 * * *'
+    - cron: '47 * * * *'
 permissions:
   contents: read
 concurrency:
@@ -66,6 +66,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     environment: globalgov-static-preview
+    outputs:
+      published: ${{ steps.publish.outputs.published }}
     concurrency:
       group: globalgov-static-preview-publish
       cancel-in-progress: false
@@ -74,18 +76,24 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '26'
-      - name: Verify source and build complete noindex static snapshot
-        env:
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.GLOBALGOV_CF_ACCOUNT_ID }}
-          GLOBALGOV_D1_READ_TOKEN: ${{ secrets.GLOBALGOV_D1_READ_TOKEN }}
-        run: node apps/govexam-radar/static-build.mjs d1 "$RUNNER_TEMP/globalgov-static"
       - name: Verify dedicated existing preview target and deployment budget
+        id: preflight
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.GLOBALGOV_CF_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.GLOBALGOV_PAGES_TOKEN }}
           GLOBALGOV_ZERO_COST_APPROVED: ${{ vars.GLOBALGOV_ZERO_COST_APPROVED }}
-        run: node apps/govexam-radar/static-deploy-preflight.mjs
+        run: |
+          node apps/govexam-radar/static-deploy-preflight.mjs > "$RUNNER_TEMP/preflight.json"
+          cat "$RUNNER_TEMP/preflight.json"
+          node --input-type=module -e 'import {readFileSync} from "node:fs"; const r=JSON.parse(readFileSync(process.env.RUNNER_TEMP+"/preflight.json")); console.log("due="+(process.env.GITHUB_EVENT_NAME!=="schedule"||r.refreshDue===true))' >> "$GITHUB_OUTPUT"
+      - name: Verify source and build complete noindex static snapshot
+        if: steps.preflight.outputs.due == 'true'
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.GLOBALGOV_CF_ACCOUNT_ID }}
+          GLOBALGOV_D1_READ_TOKEN: ${{ secrets.GLOBALGOV_D1_READ_TOKEN }}
+        run: node apps/govexam-radar/static-build.mjs d1 "$RUNNER_TEMP/globalgov-static"
       - name: Atomically upload static-only preview (never production)
+        if: steps.preflight.outputs.due == 'true'
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.GLOBALGOV_CF_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.GLOBALGOV_PAGES_TOKEN }}
@@ -93,13 +101,27 @@ jobs:
         run: |
           cd "$RUNNER_TEMP"
           npx --yes wrangler@4.79.0 pages deploy "$RUNNER_TEMP/globalgov-static/public" --project-name globalgov-static --branch zero-cost-preview --commit-dirty=true
-      - name: Verify published static manifest
+      - name: Verify published static assets and security headers
+        id: publish
+        if: steps.preflight.outputs.due == 'true'
         run: |
-          node --input-type=module <<'NODE'
-          import {readFileSync} from "node:fs";
-          const expected=JSON.parse(readFileSync(process.env.RUNNER_TEMP+"/globalgov-static/manifest.json","utf8"));
-          const r=await fetch("https://zero-cost-preview.globalgov-static.pages.dev/index/manifest.json",{cache:"no-store",redirect:"error",signal:AbortSignal.timeout(20000)});
-          const m=await r.json();
-          if(!r.ok||m.generatedAt!==expected.generatedAt||m.count!==expected.jobs||Date.now()>=m.validUntil)throw Error("preview_release_verification_failed");
-          console.log(JSON.stringify({verifiedStaticPreview:true,publicLaunchAuthorized:false,notices:m.count}));
-          NODE
+          node apps/govexam-radar/static-hosted-verify.mjs "$RUNNER_TEMP/globalgov-static/manifest.json"
+          echo "published=true" >> "$GITHUB_OUTPUT"
+  hosted-browser:
+    needs: refresh-preview
+    if: needs.refresh-preview.outputs.published == 'true' && github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright:v1.56.1-noble
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      - name: Install matching browser driver
+        working-directory: apps/govexam-radar
+        run: |
+          npm ci --no-audit --no-fund
+          npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.56.1
+      - name: Verify public preview in real mobile browser
+        run: node apps/govexam-radar/static-hosted-browser.mjs
