@@ -165,3 +165,11 @@ test("Pages preflight uses live-compatible pagination and enforces the 250 deplo
  assert.equal(ok.deploymentsThisMonth,249);assert.equal(calls.length,10);
  await assert.rejects(verifyStaticTarget({account,token,approved:"true",fetcher:mock(250),now}),/monthly_deployment_budget/);
 });
+
+test("global search partitions remain bounded even with many independent regions",()=>{
+ const rows=Array.from({length:100},(_,i)=>({...row,region:"Region "+i,source_page:"https://teaching-vacancies.service.gov.uk/jobs/partition-"+i}));
+ const {files}=compileCatalogue({...snapshot,rows});
+ const m=JSON.parse(files.get("index/manifest.json"));
+ assert.equal(m.shards.length,100);assert.equal(m.globalShards.length,1);
+ assert.equal(JSON.parse(files.get(m.globalShards[0].path.slice(1))).rows.length,100);
+});

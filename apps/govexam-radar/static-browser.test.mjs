@@ -6,9 +6,10 @@ import {compileCatalogue} from "./static-publisher.mjs";
 test("real browser: search, current membership, no-JS, expiry, withdrawal and version mismatch",async()=>{
  const now=Date.now();
  const row={source_id:"uk-dfe-teaching-vacancies",title:"Synthetic engineer",employer:"Synthetic school",region:"England",source_page:"https://teaching-vacancies.service.gov.uk/jobs/synthetic-engineer",closing_at:new Date(now+3600000).toISOString(),last_seen_at:now-1000,review_state:"official_feed_unreviewed",life_status:"open"};
- const {files}=compileCatalogue({rows:[row],generatedAt:now,sourceHealthy:true});
- const path=[...files.keys()].find(k=>k.startsWith("job/"));
- const active=[...files.keys()].find(k=>k.startsWith("index/active/"));
+ const others=Array.from({length:65},(_,i)=>({...row,title:"Other vacancy "+i,region:"Test region "+i,source_page:"https://teaching-vacancies.service.gov.uk/jobs/other-"+i}));
+ const {files}=compileCatalogue({rows:[row,...others],generatedAt:now,sourceHealthy:true});
+ const path=[...files.keys()].find(k=>k.startsWith("job/")&&files.get(k).includes("Synthetic engineer"));
+ const active="index/active/"+path.split("/")[1].slice(0,2)+".json";
  const server=createServer((req,res)=>{
   let name=new URL(req.url,"http://localhost").pathname.slice(1);
   if(!name||name.endsWith("/"))name+="index.html";
