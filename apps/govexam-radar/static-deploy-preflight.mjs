@@ -1,7 +1,7 @@
 // Read-only Pages deployment preflight. No resource creation, DNS, plan
 // changes or paid API calls. Refuse any project other than the dedicated preview.
 import {pathToFileURL} from "node:url";
-import {parseProductionApproval,verifyProductionHistory} from "./static-production-approval.mjs";
+import {parseProductionApproval,verifyProductionHistory,selectPublicationMode} from "./static-production-approval.mjs";
 const ACCOUNT="69234e51e08d8013980a7ff869746609",PROJECT="globalgov-static",BRANCH="zero-cost-preview";
 export async function verifyStaticTarget({account,token,approved,production=false,fetcher=fetch,now=Date.now()}={}){
  if(approved!=="true"||account!==ACCOUNT||typeof token!=="string"||token.length<20)throw Error("zero_cost_owner_approval_required");
@@ -31,5 +31,12 @@ export async function verifyStaticTarget({account,token,approved,production=fals
  return {project:PROJECT,branch:production?"main":BRANCH,mode:production?"production":"preview",deploymentsThisMonth:count,latestSuccessfulPreview,latestSuccessfulProduction,refreshDue:!latest||now-latest>=165*60000,publicationAuthorized:false};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
- try{const approval=parseProductionApproval(process.env.GLOBALGOV_PRODUCTION_APPROVAL);const result=await verifyStaticTarget({account:process.env.CLOUDFLARE_ACCOUNT_ID,token:process.env.CLOUDFLARE_API_TOKEN,approved:process.env.GLOBALGOV_ZERO_COST_APPROVED,production:!!approval});if(approval){await verifyProductionHistory({token:process.env.GITHUB_TOKEN,sha:process.env.GITHUB_SHA,event:process.env.GITHUB_EVENT_NAME,initial:!result.latestSuccessfulProduction,approval});result.publicationAuthorized=true;}console.log(JSON.stringify(result));}catch(e){console.error(JSON.stringify({state:"blocked",errorCode:String(e?.message||"preflight_failed").replace(/[^a-zA-Z0-9_]/g,"_").slice(0,100)}));process.exitCode=1;}
+ try{
+  const approval=parseProductionApproval(process.env.GLOBALGOV_PRODUCTION_APPROVAL);
+  const preview=await verifyStaticTarget({account:process.env.CLOUDFLARE_ACCOUNT_ID,token:process.env.CLOUDFLARE_API_TOKEN,approved:process.env.GLOBALGOV_ZERO_COST_APPROVED});
+  const latest=preview.latestSuccessfulProduction;
+  const production={...preview,branch:"main",mode:"production",refreshDue:!latest||Date.now()-latest>=165*60000};
+  const result=await selectPublicationMode({approval,productionTarget:production,previewTarget:preview,verifyHistory:()=>verifyProductionHistory({token:process.env.GITHUB_TOKEN,sha:process.env.GITHUB_SHA,event:process.env.GITHUB_EVENT_NAME,initial:!latest,approval})});
+  console.log(JSON.stringify(result));
+ }catch(e){console.error(JSON.stringify({state:"blocked",errorCode:String(e?.message||"preflight_failed").replace(/[^a-zA-Z0-9_]/g,"_").slice(0,100)}));process.exitCode=1;}
 }

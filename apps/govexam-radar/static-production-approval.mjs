@@ -14,7 +14,8 @@ export function validateScheduledEvidence(releases,now=Date.now()){
 }
 export async function verifyProductionHistory({token,sha,event,initial,approval,fetcher=fetch,now=Date.now()}){
  if(!approval||!token||!/^[a-f0-9]{40}$/.test(sha||""))throw Error("production_evidence_credentials_required");
- if(initial&&(now-approval.approvedAt>7*DAY||!["push","workflow_dispatch"].includes(event)))throw Error("initial_production_requires_recent_approval_and_tested_run");
+ if(initial&&now-approval.approvedAt>7*DAY)throw Error("initial_production_approval_expired");
+ if(!["push","workflow_dispatch","schedule","workflow_run"].includes(event))throw Error("invalid_production_event");
  const base="https://api.github.com/repos/solopreneursid/globalGOV/actions";
  const get=async path=>{
   const r=await fetcher(base+path,{headers:{Authorization:"Bearer "+token,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"},redirect:"error",signal:AbortSignal.timeout(15000)});
@@ -45,4 +46,15 @@ export async function verifyProductionHistory({token,sha,event,initial,approval,
   if(!validateScheduledEvidence(times,now))throw Error("production_scheduled_refresh_evidence_pending");
  }
  return true;
+}
+
+// A valid future launch request must not suppress the preview that supplies its evidence.
+export async function selectPublicationMode({approval,productionTarget,previewTarget,verifyHistory}){
+ if(!approval)return {...previewTarget,publicationAuthorized:false};
+ try{await verifyHistory();return {...productionTarget,publicationAuthorized:true};}
+ catch(error){
+  if(!productionTarget.latestSuccessfulProduction&&["production_scheduled_refresh_evidence_pending","production_commit_tests_unconfirmed"].includes(error?.message))
+   return {...previewTarget,publicationAuthorized:false,productionDeferred:error.message};
+  throw error;
+ }
 }

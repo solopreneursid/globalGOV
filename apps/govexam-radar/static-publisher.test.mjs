@@ -201,3 +201,27 @@ test("production launch requires explicit scoped owner approval and two separate
  assert.equal(validateScheduledEvidence([now-hour,now-8*hour],now),false);
  assert.equal(validateScheduledEvidence([now-6*hour,now-9*hour],now),false);
 });
+
+test("production authorization waits without starving preview and cannot override an existing production failure",async()=>{
+ const {selectPublicationMode,verifyProductionHistory}=await import("./static-production-approval.mjs");
+ const approval={approvedAt:now,backupVerifiedAt:now-hour},preview={mode:"preview",branch:"zero-cost-preview",latestSuccessfulProduction:0},production={mode:"production",branch:"main",latestSuccessfulProduction:0};
+ const pending=async()=>{throw Error("production_scheduled_refresh_evidence_pending")};
+ const r=await selectPublicationMode({approval,previewTarget:preview,productionTarget:production,verifyHistory:pending});
+ assert.equal(r.mode,"preview");assert.equal(r.publicationAuthorized,false);assert.match(r.productionDeferred,/evidence_pending/);
+ await assert.rejects(selectPublicationMode({approval,previewTarget:preview,productionTarget:{...production,latestSuccessfulProduction:now-hour},verifyHistory:pending}),/evidence_pending/);
+ await assert.rejects(selectPublicationMode({approval,previewTarget:preview,productionTarget:production,verifyHistory:async()=>{throw Error("production_evidence_http_403")}}),/403/);
+ assert.equal((await selectPublicationMode({approval:null,previewTarget:preview,productionTarget:production,verifyHistory:()=>{throw Error("must not call")}})).mode,"preview");
+ assert.equal((await selectPublicationMode({approval,previewTarget:preview,productionTarget:production,verifyHistory:async()=>true})).publicationAuthorized,true);
+ const sha="a".repeat(40);
+ const runs=[{id:1,event:"schedule",conclusion:"success",created_at:new Date(now-hour).toISOString()},{id:2,event:"schedule",conclusion:"success",created_at:new Date(now-4*hour).toISOString()}];
+ const fetcher=async raw=>{
+  const u=new URL(raw);
+  if(u.pathname.endsWith("/runs")){
+   if(u.searchParams.has("head_sha"))return Response.json({workflow_runs:[{id:3,event:"push",head_sha:sha}]});
+   return Response.json({workflow_runs:u.searchParams.get("event")==="schedule"?runs:[]});
+  }
+  const id=Number(u.pathname.match(/runs\/(\d+)\/jobs$/)[1]);
+  return Response.json({jobs:id===3?[{name:"verify",conclusion:"success"},{name:"browser",conclusion:"success"}]:[{name:"refresh-preview",conclusion:"success",completed_at:runs[id-1].created_at,steps:[{name:"Verify published static assets and security headers",conclusion:"success"}]}]});
+ };
+ assert.equal(await verifyProductionHistory({token:"mock",sha,event:"schedule",initial:true,approval,fetcher,now}),true);
+});

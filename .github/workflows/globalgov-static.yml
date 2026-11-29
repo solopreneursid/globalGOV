@@ -15,7 +15,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: globalgov-static-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
+  group: globalgov-static-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
   cancel-in-progress: false
 jobs:
   verify:
@@ -134,7 +134,7 @@ jobs:
           echo "published=true" >> "$GITHUB_OUTPUT"
   hosted-browser:
     needs: refresh-preview
-    if: needs.refresh-preview.outputs.published == 'true' && github.event_name != 'schedule' && github.event_name != 'workflow_run'
+    if: needs.refresh-preview.outputs.published == 'true' && (needs.refresh-preview.outputs.mode == 'production' || (github.event_name != 'schedule' && github.event_name != 'workflow_run'))
     runs-on: ubuntu-24.04
     container: mcr.microsoft.com/playwright:v1.56.1-noble
     timeout-minutes: 8
