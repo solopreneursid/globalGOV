@@ -1,0 +1,22 @@
+name: globalGOV French official source research
+on:
+  pull_request:
+    paths:
+      - 'apps/govexam-radar/france-tours-probe*.mjs'
+      - '.github/workflows/globalgov-france-probe.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  research:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      - name: Verify bounded source compatibility parser
+        run: node --test apps/govexam-radar/france-tours-probe.test.mjs
+      - name: Read official municipal API with no credentials or data writes
+        run: node apps/govexam-radar/france-tours-probe.mjs
