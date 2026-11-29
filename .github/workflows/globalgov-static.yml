@@ -71,8 +71,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     environment: globalgov-static-preview
+    permissions:
+      contents: read
+      actions: read
     outputs:
       published: ${{ steps.publish.outputs.published }}
+      mode: ${{ steps.preflight.outputs.mode }}
     concurrency:
       group: globalgov-static-preview-publish
       cancel-in-progress: false
@@ -87,10 +91,12 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.GLOBALGOV_CF_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.GLOBALGOV_PAGES_TOKEN }}
           GLOBALGOV_ZERO_COST_APPROVED: ${{ vars.GLOBALGOV_ZERO_COST_APPROVED }}
+          GLOBALGOV_PRODUCTION_APPROVAL: ${{ vars.GLOBALGOV_PRODUCTION_APPROVAL }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           node apps/govexam-radar/static-deploy-preflight.mjs > "$RUNNER_TEMP/preflight.json"
           cat "$RUNNER_TEMP/preflight.json"
-          node --input-type=module -e 'import {readFileSync} from "node:fs"; const r=JSON.parse(readFileSync(process.env.RUNNER_TEMP+"/preflight.json")); console.log("due="+(!["schedule","workflow_run"].includes(process.env.GITHUB_EVENT_NAME)||r.refreshDue===true))' >> "$GITHUB_OUTPUT"
+          node --input-type=module -e 'import {readFileSync} from "node:fs"; const r=JSON.parse(readFileSync(process.env.RUNNER_TEMP+"/preflight.json")); console.log("due="+(!["schedule","workflow_run"].includes(process.env.GITHUB_EVENT_NAME)||r.refreshDue===true)); console.log("mode="+r.mode)' >> "$GITHUB_OUTPUT"
       - name: Verify source and build complete noindex static snapshot
         if: steps.preflight.outputs.due == 'true'
         env:
@@ -98,20 +104,33 @@ jobs:
           GLOBALGOV_D1_READ_TOKEN: ${{ secrets.GLOBALGOV_D1_READ_TOKEN }}
           GLOBALGOV_BUILD_RELEASE_CANDIDATE: "true"
         run: node apps/govexam-radar/static-build.mjs d1 "$RUNNER_TEMP/globalgov-static"
-      - name: Atomically upload static-only preview (never production)
+      - name: Atomically upload authorized static-only target
         if: steps.preflight.outputs.due == 'true'
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.GLOBALGOV_CF_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.GLOBALGOV_PAGES_TOKEN }}
           WRANGLER_SEND_METRICS: 'false'
+          RELEASE_MODE: ${{ steps.preflight.outputs.mode }}
         run: |
           cd "$RUNNER_TEMP"
-          npx --yes wrangler@4.79.0 pages deploy "$RUNNER_TEMP/globalgov-static/public" --project-name globalgov-static --branch zero-cost-preview --commit-dirty=true
+          case "$RELEASE_MODE" in
+            preview) target="$RUNNER_TEMP/globalgov-static/public"; branch="zero-cost-preview" ;;
+            production) target="$RUNNER_TEMP/globalgov-static-candidate/public"; branch="main" ;;
+            *) exit 1 ;;
+          esac
+          npx --yes wrangler@4.79.0 pages deploy "$target" --project-name globalgov-static --branch "$branch" --commit-dirty=true
       - name: Verify published static assets and security headers
         id: publish
         if: steps.preflight.outputs.due == 'true'
+        env:
+          RELEASE_MODE: ${{ steps.preflight.outputs.mode }}
         run: |
-          node apps/govexam-radar/static-hosted-verify.mjs "$RUNNER_TEMP/globalgov-static/manifest.json"
+          case "$RELEASE_MODE" in
+            preview) manifest="$RUNNER_TEMP/globalgov-static/manifest.json" ;;
+            production) manifest="$RUNNER_TEMP/globalgov-static-candidate/manifest.json" ;;
+            *) exit 1 ;;
+          esac
+          node apps/govexam-radar/static-hosted-verify.mjs "$manifest"
           echo "published=true" >> "$GITHUB_OUTPUT"
   hosted-browser:
     needs: refresh-preview
@@ -129,7 +148,9 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.56.1
-      - name: Verify public preview in real mobile browser
+      - name: Verify published target in real mobile browser
+        env:
+          RELEASE_MODE: ${{ needs.refresh-preview.outputs.mode }}
         run: node apps/govexam-radar/static-hosted-browser.mjs
   incident:
     needs: [verify, browser, refresh-preview, hosted-browser]

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {chromium} from "playwright";
-const origin="https://zero-cost-preview.globalgov-static.pages.dev";
+const mode=process.env.RELEASE_MODE||"preview";assert.ok(["preview","production"].includes(mode));
+const origin=mode==="production"?"https://globalgov-static.pages.dev":"https://zero-cost-preview.globalgov-static.pages.dev";
 const browser=await chromium.launch({headless:true});
 try{
  const context=await browser.newContext({viewport:{width:390,height:844}});

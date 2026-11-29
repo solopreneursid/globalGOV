@@ -189,3 +189,15 @@ test("scheduled preview refresh uses the exact branch and minimum deployment int
  run.deployment_trigger.metadata.branch="unrelated";assert.equal((await verify(now)).refreshDue,true);
  run.deployment_trigger.metadata.branch="zero-cost-preview";run.latest_stage.status="failure";assert.equal((await verify(now)).refreshDue,true);
 });
+
+test("production launch requires explicit scoped owner approval and two separate fresh scheduled releases",async()=>{
+ const {parseProductionApproval,validateScheduledEvidence}=await import("./static-production-approval.mjs");
+ assert.equal(parseProductionApproval("",now),null);
+ const a={origin:"https://globalgov-static.pages.dev",indexingScope:"homepage-only",ownerApproved:true,sharedAccountCostAccepted:true,primaryBackupSha256:"a".repeat(64),ukBackupSha256:"b".repeat(64),backupVerifiedAt:new Date(now-hour).toISOString(),approvedAt:new Date(now).toISOString()};
+ assert.ok(parseProductionApproval(JSON.stringify(a),now));
+ for(const change of [{ownerApproved:false},{origin:"https://example.com"},{primaryBackupSha256:"0".repeat(64)},{indexingScope:"all"}])assert.throws(()=>parseProductionApproval(JSON.stringify({...a,...change}),now),/invalid_production_approval/);
+ assert.equal(validateScheduledEvidence([now-hour,now-4*hour],now),true);
+ assert.equal(validateScheduledEvidence([now-hour,now-hour],now),false);
+ assert.equal(validateScheduledEvidence([now-hour,now-8*hour],now),false);
+ assert.equal(validateScheduledEvidence([now-6*hour,now-9*hour],now),false);
+});

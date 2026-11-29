@@ -2,8 +2,9 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {createHash} from "node:crypto";
-const origin="https://zero-cost-preview.globalgov-static.pages.dev";
 const expected=JSON.parse(readFileSync(process.argv[2],"utf8"));
+const production=expected.indexable===true;
+const origin=production?"https://globalgov-static.pages.dev":"https://zero-cost-preview.globalgov-static.pages.dev";
 const seen=new Set();
 let transferred=0,requests=0;
 async function get(path,status=200){
@@ -32,14 +33,16 @@ for(const shard of m.globalShards){
 }
 assert.equal(seen.size,m.count);assert.ok(first,"no current sample");
 const home=await get("/");
-assert.match(home.r.headers.get("x-robots-tag")||"",/noindex/i);
+if(production){assert.doesNotMatch(home.r.headers.get("x-robots-tag")||"",/noindex/i);assert.match(home.text,/content="index,follow"/);}else assert.match(home.r.headers.get("x-robots-tag")||"",/noindex/i);
 assert.match(home.r.headers.get("content-security-policy")||"",/frame-ancestors 'none'/);
 assert.equal(home.r.headers.get("x-content-type-options"),"nosniff");
 assert.equal(home.r.headers.get("x-frame-options"),"DENY");
 assert.match(home.text,/id="search"/);
-assert.match((await get("/robots.txt")).text,/Disallow: \/(?:\r?\n|$)/);
-assert.doesNotMatch((await get("/sitemap.xml")).text,/<loc>/);
+const robots=(await get("/robots.txt")).text,sitemap=(await get("/sitemap.xml")).text;
+if(production){assert.match(robots,/Allow: \/(?:\r?\n|$)/);assert.deepEqual([...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(x=>x[1]),[origin+"/"]);}else{assert.match(robots,/Disallow: \/(?:\r?\n|$)/);assert.doesNotMatch(sitemap,/<loc>/);}
 const job=await get("/job/"+first.id+"/");
+assert.match(job.r.headers.get("x-robots-tag")||"",/noindex/i);
+assert.match(job.text,/content="noindex,nofollow"/);
 assert.match(job.text,new RegExp('article hidden data-job-id="'+first.id+'"'));
 const active=JSON.parse((await get("/index/active/"+first.id.slice(0,2)+".json")).text);
 assert.equal(active.generatedAt,m.generatedAt);
@@ -48,4 +51,4 @@ assert.match(job.text,new RegExp('data-fingerprint="'+active.jobs[first.id].fing
 assert.match(active.jobs[first.id].fingerprint,/^[a-f0-9]{64}$/);
 assert.match(job.text,/href="https:\/\/(teaching-vacancies\.service\.gov\.uk\/jobs\/|www\.isro\.gov\.in\/)/);
 await get("/job/"+("0".repeat(32))+"/",404);
-console.log(JSON.stringify({verifiedStaticPreview:true,publicLaunchAuthorized:false,notices:m.count,requests,bytes:transferred,sourceReads:expected.usage?.rowsRead,sourceWrites:expected.usage?.rowsWritten,generatedAt:m.generatedAt}));
+console.log(JSON.stringify({verifiedStaticPreview:!production,verifiedStaticProduction:production,publicLaunchAuthorized:production,notices:m.count,requests,bytes:transferred,sourceReads:expected.usage?.rowsRead,sourceWrites:expected.usage?.rowsWritten,generatedAt:m.generatedAt}));
