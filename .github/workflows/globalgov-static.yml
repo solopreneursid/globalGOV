@@ -8,6 +8,10 @@ on:
   workflow_dispatch:
   schedule:
     - cron: '47 * * * *'
+  workflow_run:
+    workflows: ['globalGOV independent source health monitor', 'globalGOV hosted staging verification']
+    types: [completed]
+    branches: [main]
 permissions:
   contents: read
 concurrency:
@@ -15,7 +19,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verify:
-    if: github.event_name != 'schedule'
+    if: github.event_name != 'schedule' && github.event_name != 'workflow_run'
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
@@ -42,7 +46,7 @@ jobs:
           path: ${{ runner.temp }}/globalgov-static/public
           retention-days: 2
   browser:
-    if: github.event_name != 'schedule'
+    if: github.event_name != 'schedule' && github.event_name != 'workflow_run'
     runs-on: ubuntu-24.04
     container: mcr.microsoft.com/playwright:v1.56.1-noble
     timeout-minutes: 8
@@ -62,7 +66,7 @@ jobs:
     # Deliberately inactive until owner verifies shared-account billing/quotas
     # and configures dedicated protected credentials and the existing Pages project.
     needs: [verify, browser]
-    if: always() && !cancelled() && github.ref == 'refs/heads/main' && vars.GLOBALGOV_ZERO_COST_APPROVED == 'true' && ((github.event_name == 'schedule' && needs.verify.result == 'skipped' && needs.browser.result == 'skipped') || ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && needs.verify.result == 'success' && needs.browser.result == 'success'))
+    if: always() && !cancelled() && github.ref == 'refs/heads/main' && vars.GLOBALGOV_ZERO_COST_APPROVED == 'true' && (((github.event_name == 'schedule' || (github.event_name == 'workflow_run' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.event == 'schedule')) && needs.verify.result == 'skipped' && needs.browser.result == 'skipped') || ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && needs.verify.result == 'success' && needs.browser.result == 'success'))
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     environment: globalgov-static-preview
@@ -85,7 +89,7 @@ jobs:
         run: |
           node apps/govexam-radar/static-deploy-preflight.mjs > "$RUNNER_TEMP/preflight.json"
           cat "$RUNNER_TEMP/preflight.json"
-          node --input-type=module -e 'import {readFileSync} from "node:fs"; const r=JSON.parse(readFileSync(process.env.RUNNER_TEMP+"/preflight.json")); console.log("due="+(process.env.GITHUB_EVENT_NAME!=="schedule"||r.refreshDue===true))' >> "$GITHUB_OUTPUT"
+          node --input-type=module -e 'import {readFileSync} from "node:fs"; const r=JSON.parse(readFileSync(process.env.RUNNER_TEMP+"/preflight.json")); console.log("due="+(!["schedule","workflow_run"].includes(process.env.GITHUB_EVENT_NAME)||r.refreshDue===true))' >> "$GITHUB_OUTPUT"
       - name: Verify source and build complete noindex static snapshot
         if: steps.preflight.outputs.due == 'true'
         env:
@@ -109,7 +113,7 @@ jobs:
           echo "published=true" >> "$GITHUB_OUTPUT"
   hosted-browser:
     needs: refresh-preview
-    if: needs.refresh-preview.outputs.published == 'true' && github.event_name != 'schedule'
+    if: needs.refresh-preview.outputs.published == 'true' && github.event_name != 'schedule' && github.event_name != 'workflow_run'
     runs-on: ubuntu-24.04
     container: mcr.microsoft.com/playwright:v1.56.1-noble
     timeout-minutes: 8
@@ -125,3 +129,22 @@ jobs:
           npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.56.1
       - name: Verify public preview in real mobile browser
         run: node apps/govexam-radar/static-hosted-browser.mjs
+  incident:
+    needs: [verify, browser, refresh-preview, hosted-browser]
+    if: failure() && github.ref == 'refs/heads/main' && vars.GLOBALGOV_ZERO_COST_APPROVED == 'true' && (github.event_name != 'workflow_run' || (github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.event == 'schedule'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      issues: write
+      contents: read
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const title = 'globalGOV monitoring incident: static preview publication';
+            const open = await github.paginate(github.rest.issues.listForRepo, {...context.repo,state:'open',per_page:100});
+            if (open.some(i=>!i.pull_request && i.title===title)) {
+              core.info('Existing incident retained; no duplicate notification.');
+              return;
+            }
+            await github.rest.issues.create({...context.repo,title,body:'A static preview validation or refresh failed. Evidence: https://github.com/'+context.repo.owner+'/'+context.repo.repo+'/actions/runs/'+context.runId+'\n\nThe preview retains its fail-closed expiry checks. No production deployment or policy override is authorized.'});

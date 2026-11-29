@@ -173,3 +173,15 @@ test("global search partitions remain bounded even with many independent regions
  assert.equal(m.shards.length,100);assert.equal(m.globalShards.length,1);
  assert.equal(JSON.parse(files.get(m.globalShards[0].path.slice(1))).rows.length,100);
 });
+
+test("scheduled preview refresh uses the exact branch and minimum deployment interval",async()=>{
+ const project={name:"globalgov-static",production_branch:"main",source:null,domains:["globalgov-static.pages.dev"]};
+ const account="69234e51e08d8013980a7ff869746609",token="synthetic-pages-test-token";
+ const run={id:"preview",created_on:new Date(now-60*60000).toISOString(),environment:"preview",latest_stage:{status:"success"},deployment_trigger:{metadata:{branch:"zero-cost-preview"}}};
+ const fetcher=async url=>Response.json({success:true,result:url.includes("/deployments?")?[run]:project});
+ const verify=clock=>verifyStaticTarget({account,token,approved:"true",fetcher,now:clock});
+ assert.equal((await verify(now)).refreshDue,false);
+ assert.equal((await verify(now+105*60000)).refreshDue,true);
+ run.deployment_trigger.metadata.branch="unrelated";assert.equal((await verify(now)).refreshDue,true);
+ run.deployment_trigger.metadata.branch="zero-cost-preview";run.latest_stage.status="failure";assert.equal((await verify(now)).refreshDue,true);
+});
