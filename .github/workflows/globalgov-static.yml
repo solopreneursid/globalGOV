@@ -1,7 +1,7 @@
 name: globalGOV static zero-cost profile
 on:
   push:
-    branches: [infra/zero-cost-static-publisher]
+    branches: [main, infra/zero-cost-static-publisher]
     paths: ['apps/govexam-radar/static-*','apps/govexam-radar/zero-cost-*','.github/workflows/globalgov-static.yml']
   pull_request:
     paths: ['apps/govexam-radar/static-*','apps/govexam-radar/zero-cost-*','.github/workflows/globalgov-static.yml']
@@ -61,7 +61,8 @@ jobs:
   refresh-preview:
     # Deliberately inactive until owner verifies shared-account billing/quotas
     # and configures dedicated protected credentials and the existing Pages project.
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && vars.GLOBALGOV_ZERO_COST_APPROVED == 'true'
+    needs: [verify, browser]
+    if: always() && !cancelled() && github.ref == 'refs/heads/main' && vars.GLOBALGOV_ZERO_COST_APPROVED == 'true' && ((github.event_name == 'schedule' && needs.verify.result == 'skipped' && needs.browser.result == 'skipped') || ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && needs.verify.result == 'success' && needs.browser.result == 'success'))
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     environment: globalgov-static-preview
