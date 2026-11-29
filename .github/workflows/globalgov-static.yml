@@ -118,7 +118,7 @@ jobs:
             production) target="$RUNNER_TEMP/globalgov-static-candidate/public"; branch="main" ;;
             *) exit 1 ;;
           esac
-          npx --yes wrangler@4.79.0 pages deploy "$target" --project-name globalgov-static --branch "$branch" --commit-dirty=true
+          npx --yes wrangler@4.79.0 pages deploy "$target" --project-name globalgov-static --branch "$branch" --commit-hash "$GITHUB_SHA" --commit-message "globalGOV ${GITHUB_EVENT_NAME} run ${GITHUB_RUN_ID}" --commit-dirty=true
       - name: Verify published static assets and security headers
         id: publish
         if: steps.preflight.outputs.due == 'true'

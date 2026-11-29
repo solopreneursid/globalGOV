@@ -225,3 +225,24 @@ test("production authorization waits without starving preview and cannot overrid
  };
  assert.equal(await verifyProductionHistory({token:"mock",sha,event:"schedule",initial:true,approval,fetcher,now}),true);
 });
+
+test("scheduled refresh requires a tested exact revision and verifies live snapshot before skipping",async()=>{
+ const {verifyTestedRevision}=await import("./static-production-approval.mjs");
+ const {checkLiveHealth}=await import("./static-live-health.mjs");
+ const sha="c".repeat(40);
+ const fixture=(status)=>async raw=>Response.json(raw.includes("/jobs?")?{jobs:[{name:"verify",conclusion:"success"},{name:"browser",conclusion:status}]}:{workflow_runs:[{id:1,head_sha:sha,event:"push"}]});
+ assert.equal(await verifyTestedRevision({token:"mock",sha,fetcher:fixture("success")}),true);
+ await assert.rejects(verifyTestedRevision({token:"mock",sha,fetcher:fixture("failure")}),/tests_unconfirmed/);
+ const generatedAt=now-60000,latestDeployment=now-30000,validUntil=generatedAt+6*hour;
+ const manifest={generatedAt,validUntil,count:1,globalShards:[{path:"/index/all-0.json",count:1}]};
+ const response=async raw=>{
+  const url=new URL(raw);assert.equal(url.origin,"https://zero-cost-preview.globalgov-static.pages.dev");
+  if(url.pathname==="/index/manifest.json")return Response.json(manifest);
+  if(url.pathname==="/")return new Response('<form id="search">',{headers:{"x-robots-tag":"noindex, nofollow","x-content-type-options":"nosniff","content-security-policy":"default-src 'self'; frame-ancestors 'none'"}});
+  return Response.json({generatedAt:manifest.generatedAt,rows:[{id:"a".repeat(32),until:validUntil}]});
+ };
+ assert.equal((await checkLiveHealth({mode:"preview",latestDeployment,now,fetcher:response})).healthy,true);
+ manifest.generatedAt-=hour;
+ assert.equal((await checkLiveHealth({mode:"preview",latestDeployment,now,fetcher:response})).healthy,false);
+ assert.equal((await checkLiveHealth({mode:"preview",latestDeployment,now,fetcher:async()=>new Response("error",{status:503})})).healthy,false);
+});

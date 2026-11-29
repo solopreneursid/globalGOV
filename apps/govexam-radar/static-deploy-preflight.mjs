@@ -1,7 +1,8 @@
 // Read-only Pages deployment preflight. No resource creation, DNS, plan
 // changes or paid API calls. Refuse any project other than the dedicated preview.
 import {pathToFileURL} from "node:url";
-import {parseProductionApproval,verifyProductionHistory,selectPublicationMode} from "./static-production-approval.mjs";
+import {parseProductionApproval,verifyProductionHistory,selectPublicationMode,verifyTestedRevision} from "./static-production-approval.mjs";
+import {checkLiveHealth} from "./static-live-health.mjs";
 const ACCOUNT="69234e51e08d8013980a7ff869746609",PROJECT="globalgov-static",BRANCH="zero-cost-preview";
 export async function verifyStaticTarget({account,token,approved,production=false,fetcher=fetch,now=Date.now()}={}){
  if(approved!=="true"||account!==ACCOUNT||typeof token!=="string"||token.length<20)throw Error("zero_cost_owner_approval_required");
@@ -37,6 +38,9 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   const latest=preview.latestSuccessfulProduction;
   const production={...preview,branch:"main",mode:"production",refreshDue:!latest||Date.now()-latest>=165*60000};
   const result=await selectPublicationMode({approval,productionTarget:production,previewTarget:preview,verifyHistory:()=>verifyProductionHistory({token:process.env.GITHUB_TOKEN,sha:process.env.GITHUB_SHA,event:process.env.GITHUB_EVENT_NAME,initial:!latest,approval})});
+  const scheduled=["schedule","workflow_run"].includes(process.env.GITHUB_EVENT_NAME);
+  if(scheduled&&!result.refreshDue){const latest=result.mode==="production"?result.latestSuccessfulProduction:result.latestSuccessfulPreview;result.liveHealth=await checkLiveHealth({mode:result.mode,latestDeployment:latest});if(!result.liveHealth.healthy)result.refreshDue=true;}
+  if(scheduled&&result.refreshDue)await verifyTestedRevision({token:process.env.GITHUB_TOKEN,sha:process.env.GITHUB_SHA});
   console.log(JSON.stringify(result));
  }catch(e){console.error(JSON.stringify({state:"blocked",errorCode:String(e?.message||"preflight_failed").replace(/[^a-zA-Z0-9_]/g,"_").slice(0,100)}));process.exitCode=1;}
 }

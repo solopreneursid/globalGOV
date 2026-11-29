@@ -16,22 +16,8 @@ export async function verifyProductionHistory({token,sha,event,initial,approval,
  if(!approval||!token||!/^[a-f0-9]{40}$/.test(sha||""))throw Error("production_evidence_credentials_required");
  if(initial&&now-approval.approvedAt>7*DAY)throw Error("initial_production_approval_expired");
  if(!["push","workflow_dispatch","schedule","workflow_run"].includes(event))throw Error("invalid_production_event");
- const base="https://api.github.com/repos/solopreneursid/globalGOV/actions";
- const get=async path=>{
-  const r=await fetcher(base+path,{headers:{Authorization:"Bearer "+token,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"},redirect:"error",signal:AbortSignal.timeout(15000)});
-  if(!r.ok)throw Error("production_evidence_http_"+r.status);return r.json();
- };
- // Scheduled production may only use a main SHA that has passed both current tests.
- if(!["push","workflow_dispatch"].includes(event)){
-  const runs=(await get("/workflows/globalgov-static.yml/runs?branch=main&head_sha="+sha+"&per_page=30")).workflow_runs||[];
-  let tested=false;
-  for(const r of runs.filter(r=>["push","workflow_dispatch"].includes(r.event)&&r.head_sha===sha).slice(0,5)){
-   if(!Number.isSafeInteger(r.id))continue;
-   const jobs=(await get("/runs/"+r.id+"/jobs?per_page=30")).jobs||[];
-   if(["verify","browser"].every(name=>jobs.some(j=>j.name===name&&j.conclusion==="success"))){tested=true;break;}
-  }
-  if(!tested)throw Error("production_commit_tests_unconfirmed");
- }
+ const get=githubEvidenceReader(token,fetcher);
+ if(!["push","workflow_dispatch"].includes(event))await verifyTestedRevision({token,sha,fetcher});
  if(initial){
   const times=[];
   for(const type of ["schedule","workflow_run"]){
@@ -57,4 +43,26 @@ export async function selectPublicationMode({approval,productionTarget,previewTa
    return {...previewTarget,publicationAuthorized:false,productionDeferred:error.message};
   throw error;
  }
+}
+
+function githubEvidenceReader(token,fetcher){
+ if(typeof token!=="string"||!token)throw Error("production_evidence_credentials_required");
+ const base="https://api.github.com/repos/solopreneursid/globalGOV/actions";
+ return async path=>{
+  const r=await fetcher(base+path,{headers:{Authorization:"Bearer "+token,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"},redirect:"error",signal:AbortSignal.timeout(15000)});
+  if(!r.ok)throw Error("production_evidence_http_"+r.status);
+  return r.json();
+ };
+}
+// A scheduled deployment must not bypass failing or absent revision tests.
+export async function verifyTestedRevision({token,sha,fetcher=fetch}){
+ if(!/^[a-f0-9]{40}$/.test(sha||""))throw Error("invalid_publication_revision");
+ const get=githubEvidenceReader(token,fetcher);
+ const runs=(await get("/workflows/globalgov-static.yml/runs?branch=main&head_sha="+sha+"&per_page=30")).workflow_runs||[];
+ for(const r of runs.filter(r=>["push","workflow_dispatch"].includes(r.event)&&r.head_sha===sha).slice(0,5)){
+  if(!Number.isSafeInteger(r.id))continue;
+  const jobs=(await get("/runs/"+r.id+"/jobs?per_page=30")).jobs||[];
+  if(["verify","browser"].every(name=>jobs.some(j=>j.name===name&&j.conclusion==="success")))return true;
+ }
+ throw Error("production_commit_tests_unconfirmed");
 }
