@@ -34,7 +34,9 @@ export function parseNrwSnapshot(payload,now=Date.now()){
 export async function probeNrw({now=Date.now(),fetcher=fetch,sleep}={}){
  const r=await fetchOfficialSource({source:NRW_SOURCE,url:NRW_SOURCE.url,policyOverride:POLICY,fetcher,maxBytes:2*1024*1024,sleep});
  const bytes=Buffer.from(r.bytes);
- return {...parseNrwSnapshot(JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes)),now),sha256:createHash("sha256").update(bytes).digest("hex"),bytes:bytes.length};
+ const payload=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
+ try{return {...parseNrwSnapshot(payload,now),sha256:createHash("sha256").update(bytes).digest("hex"),bytes:bytes.length};}
+ catch(e){console.log(JSON.stringify({diagnosticOnly:true,topLevel:Array.isArray(payload)?"array":Object.keys(payload||{}).slice(0,30),resultsCountType:typeof payload?.results_count,resultsCount:Number.isSafeInteger(payload?.results_count)?payload.results_count:null,resultsLength:Array.isArray(payload?.results)?payload.results.length:null,firstRecordKeys:Object.keys(payload?.results?.[0]||{}).slice(0,40),responseBytes:bytes.length}));throw e;}
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  try{const r=await probeNrw();console.log(JSON.stringify({researchOnly:true,publicationAuthorized:false,source:NRW_SOURCE.id,received:r.received,eligible:r.rows.length,rejected:r.rejected,sha256:r.sha256,bytes:r.bytes,complete:r.complete}));if(!r.rows.length)process.exitCode=1;}catch(e){console.log(JSON.stringify({researchOnly:true,publicationAuthorized:false,state:"blocked",errorCode:String(e?.message||"probe_failed").slice(0,100)}));process.exitCode=1;}
