@@ -20,8 +20,9 @@ export function discoverAdvertisements(html,now=Date.now()){
  return [...found].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).slice(0,4).map(([url])=>url);
 }
 export function deadlineEvidence(raw,now=Date.now()){
- const text=raw.replace(/\s+/g," ");
- if(!/MEGHALAYA PUBLIC SERVICE COMMISSION/i.test(text)||! /Applications are invited/i.test(text))throw Error("advertisement_identity_unconfirmed");
+ if(typeof raw!=="string"||!raw.trim())throw Error("pdf_text_missing");
+ const text=raw.split("\f")[0].normalize("NFKC").replace(/[\u00ad\u200b]/g,"").replace(/[\u2010-\u2015]/g,"-").replace(/\s+/g," ");
+ if(!/MEGHALAYA PUBLIC SERVICE COMMISSION/i.test(text)||! /Applications\s+are\s+invited/i.test(text))throw Error("advertisement_identity_unconfirmed");
  const refs=[...new Set([...text.matchAll(/Advt\.?\s*No\.?\s*(\d+\/20\d{2}-20\d{2})/gi)].map(m=>m[1]))];
  const matches=[...text.matchAll(/On[- ]line Applications will be received up to\s+(\d{1,2}):(\d{2})\s*hrs\s+on\s+the\s+(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]+),?\s+(20\d{2})/gi)];
  if(refs.length!==1||matches.length!==1)throw Error("deadline_or_reference_ambiguous");
@@ -39,8 +40,10 @@ export async function probe({fetcher=fetch,now=Date.now(),extract=extractPdfText
   try{
    const policy={...access,allowedPaths:[new URL(url).pathname],allowedContentTypes:["application/pdf"]};
    const r=await fetchOfficialSource({source,url,fetcher,policyOverride:policy,maxBytes:5*1024*1024,sleep});
-   const bytes=Buffer.from(r.bytes),evidence=deadlineEvidence(extract(bytes,{ocr:false}),now);
-   results.push({url,...evidence,sha256:createHash("sha256").update(bytes).digest("hex")});
+   const bytes=Buffer.from(r.bytes),raw=extract(bytes,{ocr:false});
+   const diagnostic={textChars:raw.trim().length,firstPageChars:raw.split("\f")[0].trim().length,headerDetected:/MEGHALAYA\s+PUBLIC\s+SERVICE\s+COMMISSION/i.test(raw),applicationDetected:/Applications\s+are\s+invited/i.test(raw),documentSha256:createHash("sha256").update(bytes).digest("hex")};
+   let evidence;try{evidence=deadlineEvidence(raw,now);}catch(error){results.push({url,state:"blocked",errorCode:String(error.message).slice(0,100),diagnostic,publicationAuthorized:false});continue;}
+   results.push({url,...evidence,diagnostic,sha256:createHash("sha256").update(bytes).digest("hex")});
   }catch(e){results.push({url,state:"blocked",errorCode:String(e.message).slice(0,100),publicationAuthorized:false});}
  }
  return {researchOnly:true,discovered:links.length,results};
