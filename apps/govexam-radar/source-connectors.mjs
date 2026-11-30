@@ -149,11 +149,12 @@ function robotsMatches(pattern,path) {
  }
  return exact?Boolean(prev[path.length]):prev.includes(1);
 }
+const ROBOTS_MAX_BYTES=500*1024;
 export function parseRobotsRules(text, userAgent = "globalGOV", requestPath = "/") {
-  if (typeof text !== "string" || new TextEncoder().encode(text).byteLength > 8192) {
+  if (typeof text !== "string" || new TextEncoder().encode(text).byteLength > ROBOTS_MAX_BYTES) {
     throw new Error("robots_document_invalid");
   }
-  const groups = [];
+  const groups = []; let ruleCount=0, wildcardWork=0;
   let group = null;
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.replace(/#.*$/, "").trim();
@@ -180,6 +181,8 @@ export function parseRobotsRules(text, userAgent = "globalGOV", requestPath = "/
         if (!(value.startsWith("/") || value.startsWith("*/")) || value.length>2048 || /\$(?!$)/.test(value)) {
           throw new Error("robots_rule_syntax_unconfirmed");
         }
+        if(++ruleCount>10000)throw Error("robots_rule_count_budget");
+        if(value.includes("*")){wildcardWork+=value.length*4097;if(wildcardWork>20000000)throw Error("robots_wildcard_work_budget");}
         group.rules.push({ allow: key === "allow", path: value, normalized: robotsNormalize(value) });
       }
     }
@@ -296,7 +299,7 @@ export async function fetchOfficialSource({
       throw new Error("robots_content_type_unconfirmed");
     }
     let robotsBytes;
-    try { robotsBytes = await readBounded(robots, 8192); }
+    try { robotsBytes = await readBounded(robots, ROBOTS_MAX_BYTES); }
     catch (error) { if (error.message === "source_response_too_large") throw new Error("robots_response_too_large"); throw error; }
     const robotsBody = new TextDecoder("utf-8", { fatal: true }).decode(robotsBytes);
     const decision = parseRobotsRules(robotsBody, userAgent, target.pathname + target.search);

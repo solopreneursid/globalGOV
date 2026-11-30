@@ -23,8 +23,10 @@ export function parseNrwSearch(payload,{today}={}){
 }
 export async function probeNrw({fetcher=fetch,sleep,now=Date.now()}={}){
  const r=await fetchOfficialSource({source,policyOverride:policy,fetcher,sleep,maxBytes:8*1024*1024});
- return {...parseNrwSearch(JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(r.bytes)),{today:berlinDay(now)}),sha256:createHash("sha256").update(r.bytes).digest("hex"),bytes:r.bytes.length};
+ const payload=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(r.bytes));
+ try{return {...parseNrwSearch(payload,{today:berlinDay(now)}),sha256:createHash("sha256").update(r.bytes).digest("hex"),bytes:r.bytes.length};}
+ catch(e){if(e.message==="nrw_snapshot_schema_or_count"){e.diagnostics={rootArray:Array.isArray(payload),rootType:typeof payload,rootFields:Object.keys(payload??{}).length,countType:typeof payload?.results_count,count:Number.isSafeInteger(payload?.results_count)?payload.results_count:null,resultsType:Array.isArray(payload?.results)?"array":typeof payload?.results,resultsLength:Array.isArray(payload?.results)?payload.results.length:null};}throw e;}
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
- try{const r=await probeNrw();console.log(JSON.stringify({sourceId:source.id,publicationAuthorized:false,received:r.received,accepted:r.rows.length,rejected:r.rejected,sha256:r.sha256,bytes:r.bytes}));if(!r.rows.length)process.exitCode=1;}catch(e){console.log(JSON.stringify({sourceId:source.id,state:"blocked",publicationAuthorized:false,errorCode:String(e.message).slice(0,100)}));process.exitCode=1;}
+ try{const r=await probeNrw();console.log(JSON.stringify({sourceId:source.id,publicationAuthorized:false,received:r.received,accepted:r.rows.length,rejected:r.rejected,sha256:r.sha256,bytes:r.bytes}));if(!r.rows.length)process.exitCode=1;}catch(e){console.log(JSON.stringify({sourceId:source.id,state:"blocked",publicationAuthorized:false,errorCode:String(e.message).slice(0,100),diagnostics:e.diagnostics??null}));process.exitCode=1;}
 }
