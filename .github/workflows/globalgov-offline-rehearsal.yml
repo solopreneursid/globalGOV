@@ -1,0 +1,29 @@
+name: globalGOV offline export rehearsal
+on:
+  pull_request:
+    paths:
+      - 'infra/self-hosted/rehears*'
+      - 'apps/govexam-radar/postgres-import*.mjs'
+      - '.github/workflows/globalgov-offline-rehearsal.yml'
+permissions:
+  contents: read
+jobs:
+  fixture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test isolated owner workflow with synthetic data only
+        run: |
+          set -euo pipefail
+          bash -n infra/self-hosted/rehearse-d1.sh
+          umask 077
+          cp infra/self-hosted/fixtures/d1-rehearsal.sql "$RUNNER_TEMP/primary.sql"
+          cp infra/self-hosted/fixtures/d1-uk-rehearsal.sql "$RUNNER_TEMP/uk.sql"
+          chmod 600 "$RUNNER_TEMP/primary.sql" "$RUNNER_TEMP/uk.sql"
+          bash infra/self-hosted/rehearse-d1.sh "$RUNNER_TEMP/primary.sql" "$RUNNER_TEMP/uk.sql" "$RUNNER_TEMP/rehearsed" "$RUNNER_TEMP/rehearsal.key"
+          jq -e '.state=="verified" and .primary.tables==12 and .primary.rows==12 and .uk.tables==4 and .uk.rows==4 and .ukArchiveIsolated and (.cutoverAuthorized|not)' "$RUNNER_TEMP/rehearsed/verification.json"
+          test "$(stat -c %a "$RUNNER_TEMP/rehearsal.key")" = 600
+          test "$(stat -c %a "$RUNNER_TEMP/rehearsed/primary.enc")" = 600
+      - if: always()
+        run: rm -rf "$RUNNER_TEMP/rehearsed" "$RUNNER_TEMP/rehearsal.key" "$RUNNER_TEMP/primary.sql" "$RUNNER_TEMP/uk.sql"

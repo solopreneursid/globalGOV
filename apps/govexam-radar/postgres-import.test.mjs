@@ -31,6 +31,7 @@ function mockPool() {
   const client = {
     async query(sql, values = []) {
       calls.push({ sql, values });
+      if (sql === "SELECT current_database() AS name") return { rows: [{ name: "globalgov" }] };
       if (sql.startsWith("SELECT column_name")) return { rows: columns };
       if (sql.startsWith("SELECT COUNT(*)")) {
         const table = sql.match(/FROM "([^"]+)"/)[1];
@@ -108,3 +109,6 @@ test("D1 import refuses non-empty targets and table allowlist expansion", async 
     sourceDb.close();
   }
 });
+
+test("connected database must match the explicit target before any write",async()=>{const sourceDb=fixture(),pool=mockPool();const original=pool.connect;pool.connect=async()=>{const client=await original();const query=client.query.bind(client);client.query=async(sql,values)=>sql==="SELECT current_database() AS name"?{rows:[{name:"wrong_database"}]}:query(sql,values);return client;};try{await assert.rejects(importD1Snapshot({sourceDb,pool,tables:["members"],mode:"apply",allowWrite:true,expectedDatabase:"globalgov",confirmDatabase:"globalgov"}),/connected_database_mismatch/);assert.equal(pool.tables.get("members").length,0);assert.ok(!pool.calls.some(c=>c.sql==="BEGIN"));}finally{sourceDb.close();}});
+test("integer values survive the SQLite to PostgreSQL conversion without floating point rounding",async()=>{const sourceDb=fixture(),pool=mockPool();sourceDb.exec("UPDATE members SET created_at=9007199254740993 WHERE id='m-1'");try{const r=await importD1Snapshot({sourceDb,pool,tables:["members"],mode:"apply",allowWrite:true,expectedDatabase:"globalgov",confirmDatabase:"globalgov"});assert.equal(r.state,"verified");assert.equal(pool.tables.get("members")[0].created_at,"9007199254740993");}finally{sourceDb.close();}});

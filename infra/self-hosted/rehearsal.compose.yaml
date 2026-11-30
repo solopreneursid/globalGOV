@@ -1,0 +1,45 @@
+# Dedicated offline rehearsal; no app, scheduler, external port or cloud credentials.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: globalgov_rehearsal
+      POSTGRES_USER: rehearsal_admin
+      POSTGRES_PASSWORD: ${GG_REHEARSAL_ADMIN_PASSWORD:?}
+      APP_DB_USER: rehearsal_app
+      APP_DB_PASSWORD: ${GG_REHEARSAL_APP_PASSWORD:?}
+      BACKUP_DB_USER: rehearsal_backup
+      BACKUP_DB_PASSWORD: ${GG_REHEARSAL_BACKUP_PASSWORD:?}
+      RESTORE_TEST_DB_USER: rehearsal_restore
+      RESTORE_TEST_DB_PASSWORD: ${GG_REHEARSAL_RESTORE_PASSWORD:?}
+    volumes:
+      - rehearsal_data:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    networks: [offline]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U rehearsal_admin -d globalgov_rehearsal"]
+      interval: 2s
+      timeout: 5s
+      retries: 40
+    security_opt: [no-new-privileges:true]
+  migrate:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    environment:
+      PGHOST: postgres
+      PGPORT: 5432
+      PGDATABASE: globalgov_rehearsal
+      PGUSER: rehearsal_admin
+      PGPASSWORD: ${GG_REHEARSAL_ADMIN_PASSWORD:?}
+      PGSSLMODE: disable
+      APP_DB_USER: rehearsal_app
+      BACKUP_DB_USER: rehearsal_backup
+      RESTORE_TEST_DB_USER: rehearsal_restore
+    networks: [offline]
+    security_opt: [no-new-privileges:true]
+networks:
+  offline:
+    internal: true
+volumes:
+  rehearsal_data:

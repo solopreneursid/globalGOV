@@ -12,6 +12,8 @@ Status: **NOT APPROVED**. This is a release checklist, not authorization to swit
 
 ## 2. Rehearse on a dedicated Linux host
 
+For a temporary, local-only two-export rehearsal, see [Actual export rehearsal](ACTUAL_EXPORT_REHEARSAL.md). An always-on host is not required for this test.
+
 Use an isolated Compose project, unique database name and non-public test origin. Generate unique secrets locally; never send them through chat. Run the migration and encrypted snapshot importer before starting any writers. Keep the new scheduler and collectors stopped during data parity testing. Do not point any rehearsal component at a live database.
 
 CI synthetic rehearsal is not owner-data verification. Require a successful encrypted export readback, SQLite integrity/foreign-key checks, schema compatibility, all canonical table counts/checksums, identity-sequence checks, and a real PostgreSQL restore. Any mismatch blocks cutover.

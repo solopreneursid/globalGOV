@@ -137,7 +137,9 @@ async function countTarget(client, table, schema) {
 
 async function loadSourceRows(sourceDb, table, primary) {
   const order = primary.map(quoteIdentifier).join(",");
-  return sourceDb.prepare("SELECT * FROM " + quoteIdentifier(table) + " ORDER BY " + order).all();
+  const statement = sourceDb.prepare("SELECT * FROM " + quoteIdentifier(table) + " ORDER BY " + order);
+  statement.setReadBigInts(true);
+  return statement.all();
 }
 
 function toPgValue(value) {
@@ -206,6 +208,10 @@ export async function importD1Snapshot({
   const schema = {};
   let transaction = false;
   try {
+    if (mode === "apply") {
+      const identity = await client.query("SELECT current_database() AS name");
+      if (identity.rows?.[0]?.name !== expectedDatabase) throw new Error("d1_import_connected_database_mismatch");
+    }
     for (const table of tables) {
       schema[table] = await inspectTable(sourceDb, client, table, targetSchema);
       const rows = await loadSourceRows(sourceDb, table, schema[table].primary);
@@ -247,7 +253,7 @@ export async function importD1Snapshot({
       }
     }
 
-    for (const table of profile === "primary" ? ["portal_history", "notice_revisions"] : []) {
+    for (const table of profile === "primary" ? ["portal_history", "notice_revisions"].filter(t => tables.includes(t)) : []) {
       const result = await client.query(
         "SELECT setval(pg_get_serial_sequence($1,'id'),COALESCE((SELECT MAX(id) FROM " +
         quoteIdentifier(table) + "),1),EXISTS(SELECT 1 FROM " + quoteIdentifier(table) + "))",
