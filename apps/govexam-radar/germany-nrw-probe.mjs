@@ -22,11 +22,17 @@ export function parseNrwSearch(payload,{today}={}){
  return {rows,rejected,received:payload.results.length,publicationAuthorized:false};
 }
 export async function probeNrw({fetcher=fetch,sleep,now=Date.now()}={}){
- const r=await fetchOfficialSource({source,policyOverride:policy,fetcher,sleep,maxBytes:8*1024*1024});
- const payload=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(r.bytes));
+ const fetchPage=async (page)=>{const url=new URL(source.url);if(page!==null)url.searchParams.set("page",String(page));const r=await fetchOfficialSource({source,url:url.href,policyOverride:policy,fetcher,sleep,maxBytes:8*1024*1024});return {r,payload:JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(r.bytes))};};
+ const {r,payload}=await fetchPage(null);
+ if(Array.isArray(payload?.items)&&Number.isSafeInteger(payload.count)&&Number.isSafeInteger(payload.pages)){
+  const a=payload.items;const next=payload.pages>1?await fetchPage(2):null;
+  const keys=x=>Object.keys(x??{}).filter(k=>/^[A-Za-z_][A-Za-z0-9_]{0,60}$/.test(k)).slice(0,40).map(k=>({key:k,type:Array.isArray(x[k])?"array":typeof x[k]}));
+  const first=a[0],second=next?.payload?.items?.[0];
+  return {rows:[],rejected:0,received:a.length,publicationAuthorized:false,sha256:createHash("sha256").update(r.bytes).digest("hex"),bytes:r.bytes.length,pagination:{count:payload.count,pages:payload.pages,firstPageItems:a.length,nextPageItems:next?.payload?.items?.length??null,firstItemKeys:keys(first),nextItemKeys:keys(second),sameFirstItem:second?JSON.stringify(first)===JSON.stringify(second):null}};
+ }
  try{return {...parseNrwSearch(payload,{today:berlinDay(now)}),sha256:createHash("sha256").update(r.bytes).digest("hex"),bytes:r.bytes.length};}
  catch(e){if(e.message==="nrw_snapshot_schema_or_count"){e.diagnostics={rootArray:Array.isArray(payload),rootType:typeof payload,rootFields:Object.keys(payload??{}).slice(0,20).filter(k=>/^[A-Za-z_][A-Za-z0-9_]{0,60}$/.test(k)).map(k=>({key:k,type:Array.isArray(payload[k])?"array":typeof payload[k],length:Array.isArray(payload[k])?payload[k].length:undefined,childKeys:payload[k]&&typeof payload[k]==="object"&&!Array.isArray(payload[k])?Object.keys(payload[k]).slice(0,15).filter(x=>/^[A-Za-z_][A-Za-z0-9_]{0,60}$/.test(x)):undefined})),countType:typeof payload?.results_count,count:Number.isSafeInteger(payload?.results_count)?payload.results_count:null,resultsType:Array.isArray(payload?.results)?"array":typeof payload?.results,resultsLength:Array.isArray(payload?.results)?payload.results.length:null};}throw e;}
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
- try{const r=await probeNrw();console.log(JSON.stringify({sourceId:source.id,publicationAuthorized:false,received:r.received,accepted:r.rows.length,rejected:r.rejected,sha256:r.sha256,bytes:r.bytes}));if(!r.rows.length)process.exitCode=1;}catch(e){console.log(JSON.stringify({sourceId:source.id,state:"blocked",publicationAuthorized:false,errorCode:String(e.message).slice(0,100),diagnostics:e.diagnostics??null}));process.exitCode=1;}
+ try{const r=await probeNrw();console.log(JSON.stringify({sourceId:source.id,publicationAuthorized:false,received:r.received,accepted:r.rows.length,rejected:r.rejected,sha256:r.sha256,bytes:r.bytes,pagination:r.pagination??null}));if(!r.rows.length)process.exitCode=1;}catch(e){console.log(JSON.stringify({sourceId:source.id,state:"blocked",publicationAuthorized:false,errorCode:String(e.message).slice(0,100),diagnostics:e.diagnostics??null}));process.exitCode=1;}
 }

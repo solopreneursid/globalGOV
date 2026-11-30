@@ -181,7 +181,7 @@ export function parseRobotsRules(text, userAgent = "globalGOV", requestPath = "/
         if (!(value.startsWith("/") || value.startsWith("*/")) || value.length>2048 || /\$(?!$)/.test(value)) {
           throw new Error("robots_rule_syntax_unconfirmed");
         }
-        if(++ruleCount>10000)throw Error("robots_rule_count_budget");
+        if(++ruleCount>50000)throw Error("robots_rule_count_budget");
         group.rules.push({ allow: key === "allow", path: value, normalized: robotsNormalize(value) });
       }
     }
