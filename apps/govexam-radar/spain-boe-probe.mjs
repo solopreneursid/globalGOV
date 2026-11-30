@@ -39,5 +39,5 @@ export async function probeBoe({date,fetcher=fetch,sleep}={}){
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  try{const date=process.argv[2];const r=await probeBoe({date});console.log(JSON.stringify({researchOnly:true,publicationAuthorized:false,date,considered:r.considered,openingCandidates:r.rows.length,sha256:r.sha256,bytes:r.bytes}));if(!r.rows.length)process.exitCode=1;}
- catch(e){console.log(JSON.stringify({researchOnly:true,state:"blocked",errorCode:String(e?.message||e).slice(0,100)}));process.exitCode=1;}
+ catch(e){console.log(JSON.stringify({researchOnly:true,state:"blocked",errorCode:String(e?.message||e).slice(0,100),networkCause:typeof e?.cause?.code==="string"?e.cause.code.slice(0,60):null}));process.exitCode=1;}
 }
