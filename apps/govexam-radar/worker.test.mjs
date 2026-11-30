@@ -4,7 +4,7 @@ import {Script} from "node:vm";
 import worker,{govradarScheduledTask,GOVRADAR_SINGLE_CRON} from "./worker.js";
 const request=(path,method="GET")=>worker.fetch(new Request("https://app.example"+path,{method}));
 test("health responds without PII or fake sync",async()=>{const r=await request("/api/health");assert.equal(r.status,200);const x=await r.json();assert.equal(x.status,"ok");assert.equal(x.service,"hqventures-govradar");});
-test("catalog is honest and has source allowlist",async()=>{const r=await request("/api/catalog");assert.equal(r.status,200);const d=await r.json();assert.equal(d.verifiedListings.length,0);assert.ok(d.leads.every(x=>d.sources.some(s=>s.id===x.sourceId)));assert.equal(new Set(d.sources.map(s=>s.country)).size,11);assert.equal(d.sources.length,60);assert.equal(d.newRegionalPortals,43);assert.ok(d.sources.every(s=>new URL(s.url).protocol==="https:"));});
+test("catalog is honest and has source allowlist",async()=>{const r=await request("/api/catalog");assert.equal(r.status,200);const d=await r.json();assert.equal(d.verifiedListings.length,0);assert.ok(d.leads.every(x=>d.sources.some(s=>s.id===x.sourceId)));assert.equal(new Set(d.sources.map(s=>s.country)).size,11);assert.equal(d.sources.length,61);assert.ok(d.sources.some(s=>s.id==='meghalaya-psc'&&s.jurisdictionCode==='IN-ML'));assert.equal(d.newRegionalPortals,43);assert.ok(d.sources.every(s=>new URL(s.url).protocol==="https:"));});
 test("full original six-tab experience and separate simple interface",async()=>{
     const r=await request("/");assert.equal(r.status,200);
     const html=await r.text();
@@ -39,7 +39,7 @@ test("official job endpoints never return invented data without D1",async()=>{
 
 test("regional portal API supports hierarchical country, government tier and subdivision filters",async()=>{
  const all=await (await request("/api/jurisdictions")).json();
- assert.equal(all.total,60);assert.equal(all.countries.includes("France"),true);
+ assert.equal(all.total,61);assert.equal(all.countries.includes("France"),true);
  const ca=await (await request("/api/jurisdictions?country=Canada&level=province")).json();
  assert.ok(ca.total>=4);assert.ok(ca.sources.every(x=>x.country==="Canada"&&x.level==="province"));
  const inBihar=await (await request("/api/jurisdictions?jurisdiction=IN-BR")).json();
