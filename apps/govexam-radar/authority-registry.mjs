@@ -25,7 +25,7 @@ export function jurisdictionCoverage(registry=authorityRegistry()){
 }
 // Explicit source aliases only. A similar title, employer, date or jurisdiction
 // is not evidence of identical recruitment. Never collapse across issuers.
-export function canonicalAuthority(sourceId){return ALIASES[sourceId]||sourceId;}
+export function canonicalAuthority(sourceId){return Object.hasOwn(ALIASES,sourceId)?ALIASES[sourceId]:sourceId;}
 export function groupVerifiedDuplicates(records){
  if(!Array.isArray(records)||records.length>10000)throw Error("duplicate_input_budget");
  const groups=new Map(),quarantined=[];

@@ -244,7 +244,7 @@ jobs:
           PGDATABASE: globalgov
           PGUSER: globalgov
           PGPASSWORD: globalgov-ci-only
-        run: node --test postgres-d1.integration.test.mjs
+        run: node --test postgres-d1.integration.test.mjs autonomous-postgres.integration.test.mjs
       - name: Validate Compose configuration
         run: |
           cp .env.example .env

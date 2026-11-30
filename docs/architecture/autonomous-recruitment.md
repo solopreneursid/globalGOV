@@ -15,3 +15,7 @@ Added an opt-in portable one-shot Node/PostgreSQL runner. Existing SQL ingest au
 ## Owned authority registry
 
 Extracted the duplicated national directory into a single owned registry shared by the Worker and static UI. Added Meghalaya PSC as directory-only, explicit country codes and jurisdiction groups, including state, province, territory and municipal levels. The directory is not global completeness or collection approval. Added deterministic duplicate grouping for explicit issuer aliases and exact issuing references; conflicting evidence quarantines rather than overwrites. It is not yet wired to the active catalogue (current adapters do not emit verified cross-source reference assertions). 
+
+## Discovery and portable execution verification
+
+The runner now reuses the exact approved source HTML/XML response for bounded discovery, retaining candidate links and response hashes in its existing slot audit only after the source run succeeds. No second fetch or automatic source enrollment. Independent PostgreSQL concurrent-claim and execution test added to existing disposable database CI. No hosted runtime cutover or new infrastructure. The actual MPSC PDFs have zero extractable text (native run 46332109000); scan extraction and independently validated corrigenda remain necessary before publication.

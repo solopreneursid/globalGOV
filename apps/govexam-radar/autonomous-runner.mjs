@@ -5,6 +5,8 @@ import {DFE_SOURCE,ingestDfE} from "./official-feed.mjs";
 import {ISRO_SOURCE,ingestIsro} from "./isro-feed.mjs";
 import {fetchOfficialSource,sourceAutomationPolicy} from "./source-connectors.mjs";
 import {pathToFileURL} from "node:url";
+import {discoverRecruitmentLinks} from "./recruitment-discovery.mjs";
+import {createHash} from "node:crypto";
 const H=3600000,SLOT=3*H,LEDGER="globalgov-autonomous-budget";
 const MAX_FETCH=ENGINE_LIMITS.fetchesPerDay/8,MAX_BYTES=ENGINE_LIMITS.bytesPerDay/8;
 const safeCode=e=>String(e?.message||e||"collection_failed").replace(/[^a-zA-Z0-9_]/g,"_").slice(0,100);
@@ -30,7 +32,7 @@ async function historyFor(db,sources,now){
  }
  return result;
 }
-export function budgetTransport(fetcher,budget){
+export function budgetTransport(fetcher,budget,{observe}={}){
  const counters={fetches:0,bytes:0};
  return {counters,fetch:async(input,options)=>{
   if(counters.fetches>=budget.fetchBudget||counters.bytes>=budget.byteBudget)throw Error("source_transport_budget");
@@ -41,7 +43,8 @@ export function budgetTransport(fetcher,budget){
   if(!r.body)return r;
   const reader=r.body.getReader(),chunks=[];let size=0;
   try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;counters.bytes+=value.byteLength;if(counters.bytes>budget.byteBudget){await reader.cancel();throw Error("source_byte_budget");}chunks.push(value);}}finally{reader.releaseLock();}
-  return new Response([204,205,304].includes(r.status)?null:Buffer.concat(chunks,size),{status:r.status,statusText:r.statusText,headers:r.headers});
+  const bytes=Buffer.concat(chunks,size);if(observe)await observe({url:String(input),status:r.status,contentType:(r.headers.get("content-type")||"").split(";")[0].trim().toLowerCase(),bytes});
+  return new Response([204,205,304].includes(r.status)?null:bytes,{status:r.status,statusText:r.statusText,headers:r.headers});
  }};
 }
 export async function runAutonomousSlot({db,now=Date.now(),fetcher=fetch,sources=approvedCollectors()}={}){
@@ -55,10 +58,11 @@ export async function runAutonomousSlot({db,now=Date.now(),fetcher=fetch,sources
   for(const selected of plan.selected){
    if(fetches+selected.fetchBudget>MAX_FETCH||bytes+selected.byteBudget>MAX_BYTES)continue;
    fetches+=selected.fetchBudget;bytes+=selected.byteBudget;
-   const source=sources.find(s=>s.id===selected.id),transport=budgetTransport(fetcher,selected);
+   const source=sources.find(s=>s.id===selected.id),discovered=[];
+   const transport=budgetTransport(fetcher,selected,{observe:payload=>{const evidence=discoverFromCollectedPayload(source,payload);if(evidence)discovered.push(evidence);}});
    let result;try{result=await source.run(db,transport.fetch,now);if(result?.state!=="ok")throw Error(result?.errorCode||"source_failed");}
    catch(e){result={state:"error",errorCode:safeCode(e)};}
-   outcomes.push({id:source.id,state:result.state,accepted:result.accepted||0,errorCode:result.errorCode||null,...transport.counters});
+   outcomes.push({id:source.id,state:result.state,accepted:result.accepted||0,errorCode:result.errorCode||null,...transport.counters,discovered:result.state==="ok"?discovered.slice(0,1):[]});
   }
  }catch(e){failure=safeCode(e);}
  const ok=!failure&&outcomes.every(o=>o.state==="ok");
@@ -73,4 +77,16 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   const pool=await createPostgresPoolFromEnv(),db=createPostgresD1Database(pool);
   try{const result=await runAutonomousSlot({db});console.log(JSON.stringify(result));if(result.state==="error")process.exitCode=1;}finally{await db.close();}
  }catch(e){console.error(JSON.stringify({state:"blocked",errorCode:safeCode(e)}));process.exitCode=1;}
+}
+
+// Discovery reuses the exact approved HTML/XML response. No extra request,
+// no recursively visited candidate, and no automatic rights approval.
+export function discoverFromCollectedPayload(source,{url,status,contentType,bytes}){
+ if(!source||source.automatedCollectionEnabled!==true||source.reuseApproved!==true||source.adapterVerified!==true||status!==200||!["text/html","application/xml","text/xml","application/rss+xml"].includes(contentType)||!Buffer.isBuffer(bytes)||bytes.length>512*1024||!source.url)return null;
+ try{
+  const u=new URL(url),seed=new URL(source.url);
+  if(u.origin!==seed.origin||u.pathname!==seed.pathname||u.search!==seed.search||u.hash)return null;
+  const links=discoverRecruitmentLinks(new TextDecoder("utf-8",{fatal:true}).decode(bytes),u.href,contentType);
+  return {sha256:createHash("sha256").update(bytes).digest("hex"),sourceUrl:u.href,candidates:links,publicationAuthorized:false,recursiveFetch:false};
+ }catch{return null;}
 }

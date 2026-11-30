@@ -21,3 +21,16 @@ test("owned registry has explicit national and subnational coverage and no fabri
  assert.equal(groupVerifiedDuplicates([a,{...b,evidenceSha256:"b".repeat(64)}]).quarantined.length,2);
  assert.equal(groupVerifiedDuplicates([{...a,issuerReferenceVerified:false},{...b,issuerReferenceVerified:false}]).retained.length,2);
 });
+
+test("bounded discovery reuses official source bytes and makes no additional fetches",async()=>{
+ const {discoverFromCollectedPayload}=await import("./autonomous-runner.mjs");
+ const source={url:"https://www.isro.gov.in/ViewAllOpportunities.html",automatedCollectionEnabled:true,reuseApproved:true,adapterVerified:true};
+ const bytes=Buffer.from('<a href="/Recruitment/new.pdf">Recruitment notice</a><a href="https://example.com/jobs">untrusted</a>');
+ const payload={url:source.url,status:200,contentType:"text/html",bytes};
+ const result=discoverFromCollectedPayload(source,payload);
+ assert.equal(result.candidates.length,1);assert.equal(result.publicationAuthorized,false);
+ assert.equal(discoverFromCollectedPayload({...source,reuseApproved:false},payload),null);
+ assert.equal(discoverFromCollectedPayload(source,{...payload,url:"https://evil.gov.in/jobs"}),null);
+ const transport=budgetTransport(async()=>new Response(bytes,{headers:{"content-type":"text/html"}}),{fetchBudget:1,byteBudget:2048},{observe:p=>assert.equal(discoverFromCollectedPayload(source,p).candidates.length,1)});
+ await transport.fetch(source.url);assert.equal(transport.counters.fetches,1);
+});
