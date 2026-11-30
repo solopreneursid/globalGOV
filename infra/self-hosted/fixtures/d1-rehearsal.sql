@@ -80,3 +80,6 @@ INSERT INTO source_feed_cursors VALUES('synthetic-source',1,1,100);
 INSERT INTO source_ingest_runs VALUES('rehearsal-ingest','synthetic-source',100,101,'ok',200,1,1,0,NULL,'synthetic');
 INSERT INTO notice_revisions VALUES(73,'rehearsal-notice','uk-dfe-teaching-vacancies',100,'Old synthetic title','Synthetic notice','2098-01-01','2099-01-01','cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc','bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
 PRAGMA foreign_keys=ON;
+-- Simulate historic audit rows removed before export.
+UPDATE sqlite_sequence SET seq=142 WHERE name='portal_history';
+UPDATE sqlite_sequence SET seq=173 WHERE name='notice_revisions';

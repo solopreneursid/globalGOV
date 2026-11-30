@@ -177,6 +177,20 @@ async function targetRows(client, table, columns, primary, schema) {
   return result.rows;
 }
 
+// SQLite AUTOINCREMENT may have a high-water mark above the largest surviving
+// row. Preserve it rather than reusing IDs of previously deleted audit rows.
+export function sourceIdentityHighWater(sourceDb,table){
+ if(!["portal_history","notice_revisions"].includes(table))throw Error("identity_table_invalid");
+ const stmt=sourceDb.prepare("SELECT MAX(id) AS maximum FROM "+quoteIdentifier(table));stmt.setReadBigInts(true);
+ const maximum=stmt.get().maximum??0n;
+ const exists=sourceDb.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='sqlite_sequence'").get();
+ let sequence=0n;
+ if(exists){const q=sourceDb.prepare("SELECT seq FROM sqlite_sequence WHERE name=?");q.setReadBigInts(true);const rows=q.all(table);if(rows.length>1)throw Error("identity_source_sequence_duplicate");if(rows.length){sequence=rows[0].seq;if(typeof sequence!=="bigint"||sequence<0n)throw Error("identity_source_sequence_invalid");}}
+ if(typeof maximum!=="bigint"||maximum<0n)throw Error("identity_source_maximum_invalid");
+ const high=maximum>sequence?maximum:sequence;if(high>=9223372036854775807n)throw Error("identity_source_sequence_exhausted");
+ return {value:(high||1n).toString(),isCalled:high>0n};
+}
+
 export async function importD1Snapshot({
   sourceDb, pool, mode = "plan", confirmDatabase = "", expectedDatabase = "",
   allowWrite = false, sourceId = "canonical-cloudflare-d1", sourceSha256 = null,
@@ -253,13 +267,12 @@ export async function importD1Snapshot({
       }
     }
 
+    const identitySequences={};
     for (const table of profile === "primary" ? ["portal_history", "notice_revisions"].filter(t => tables.includes(t)) : []) {
-      const result = await client.query(
-        "SELECT setval(pg_get_serial_sequence($1,'id'),COALESCE((SELECT MAX(id) FROM " +
-        quoteIdentifier(table) + "),1),EXISTS(SELECT 1 FROM " + quoteIdentifier(table) + "))",
-        ["public." + table]
-      );
-      if (!result) throw new Error("identity_sequence_sync_failed:" + table);
+      const expected=sourceIdentityHighWater(sourceDb,table);
+      const result=await client.query("SELECT setval(pg_get_serial_sequence($1,'id'),$2::bigint,$3::boolean)::text AS value",["public."+table,expected.value,expected.isCalled]);
+      if(result.rows?.[0]?.value!==expected.value)throw Error("identity_sequence_sync_failed:"+table);
+      identitySequences[table]=expected;
     }
 
     const migrationId = "d1-import-" + startedAt + "-" + sourceId;
@@ -269,7 +282,7 @@ export async function importD1Snapshot({
        VALUES ($1,$2,$3,$4,'verified',$5,$6::jsonb,$7::jsonb,$8::jsonb)`,
       [migrationId, sourceId, startedAt, Date.now(), sourceSha256,
         JSON.stringify(counts), JSON.stringify(checksums),
-        JSON.stringify({ mode: "verified_import", targetDatabase: expectedDatabase })]
+        JSON.stringify({ mode: "verified_import", targetDatabase: expectedDatabase, identitySequences })]
     );
     await client.query("COMMIT");
     transaction = false;
@@ -284,7 +297,8 @@ export async function importD1Snapshot({
       checksums,
       targetEmpty: true,
       schemaCompatible: true,
-      writesPerformed: true
+      writesPerformed: true,
+      identitySequences
     };
   } catch (error) {
     if (transaction) await client.query("ROLLBACK").catch(() => {});

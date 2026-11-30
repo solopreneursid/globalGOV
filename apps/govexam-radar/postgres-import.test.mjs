@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
-import { importD1Snapshot } from "./postgres-import.mjs";
+import { importD1Snapshot,sourceIdentityHighWater } from "./postgres-import.mjs";
 
 function fixture() {
   const sourceDb = new DatabaseSync(":memory:");
@@ -112,3 +112,5 @@ test("D1 import refuses non-empty targets and table allowlist expansion", async 
 
 test("connected database must match the explicit target before any write",async()=>{const sourceDb=fixture(),pool=mockPool();const original=pool.connect;pool.connect=async()=>{const client=await original();const query=client.query.bind(client);client.query=async(sql,values)=>sql==="SELECT current_database() AS name"?{rows:[{name:"wrong_database"}]}:query(sql,values);return client;};try{await assert.rejects(importD1Snapshot({sourceDb,pool,tables:["members"],mode:"apply",allowWrite:true,expectedDatabase:"globalgov",confirmDatabase:"globalgov"}),/connected_database_mismatch/);assert.equal(pool.tables.get("members").length,0);assert.ok(!pool.calls.some(c=>c.sql==="BEGIN"));}finally{sourceDb.close();}});
 test("integer values survive the SQLite to PostgreSQL conversion without floating point rounding",async()=>{const sourceDb=fixture(),pool=mockPool();sourceDb.exec("UPDATE members SET created_at=9007199254740993 WHERE id='m-1'");try{const r=await importD1Snapshot({sourceDb,pool,tables:["members"],mode:"apply",allowWrite:true,expectedDatabase:"globalgov",confirmDatabase:"globalgov"});assert.equal(r.state,"verified");assert.equal(pool.tables.get("members")[0].created_at,"9007199254740993");}finally{sourceDb.close();}});
+
+test("deleted AUTOINCREMENT high-water marks and empty sequences are preserved",()=>{const db=new DatabaseSync(":memory:");try{db.exec("CREATE TABLE portal_history(id INTEGER PRIMARY KEY AUTOINCREMENT); CREATE TABLE notice_revisions(id INTEGER PRIMARY KEY AUTOINCREMENT); INSERT INTO portal_history VALUES(100); DELETE FROM portal_history; INSERT INTO portal_history VALUES(5);");assert.deepEqual(sourceIdentityHighWater(db,"portal_history"),{value:"100",isCalled:true});assert.deepEqual(sourceIdentityHighWater(db,"notice_revisions"),{value:"1",isCalled:false});assert.throws(()=>sourceIdentityHighWater(db,"members"),/identity_table_invalid/);}finally{db.close();}});

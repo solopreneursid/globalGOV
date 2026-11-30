@@ -25,3 +25,20 @@ The wrapper creates a unique Docker project, an internal-only database, and a di
 A passing fixture workflow is not actual export verification. Owner-supplied SQL provenance is not cryptographically attested by this tool. The local report proves restoration of the supplied bytes, not that they are the latest live data. Full source export hashes and timestamps must be recorded at acquisition. Compare the report with the same export, not a subsequently changing live count. This does not authorize cutover, migration of local documents, browser storage or unrelated systems.
 
 Live aggregate preflight, 2026-11-30: canonical 12 application tables, 7,000 records (5,663 recruitment records); UK four tables, 4,722 records (4,355 recruitment records). No missing jurisdiction values, invalid hash lengths or invalid notice states observed; no D1 writes. Counts can change.
+
+## Optional direct acquisition (no Wrangler installation)
+
+On a trusted local computer, use Node.js 26 and a Cloudflare token scoped to D1 export access in the correct account. Run only in a quiet period. The token is entered silently into your local shell; never paste it into chat. The script independently checks both database IDs and names, polls the export without restarting it, downloads from a Cloudflare R2 signed URL without sending the API token to it, bounds each export to 64 MiB, and records private SHA-256 and acquisition timestamps.
+
+```bash
+umask 077
+mkdir -p "$HOME/globalgov-private"
+chmod 700 "$HOME/globalgov-private"
+read -rs -p 'D1 export token: ' CLOUDFLARE_D1_EXPORT_TOKEN; printf '\n'
+export CLOUDFLARE_D1_EXPORT_TOKEN
+node apps/govexam-radar/d1-acquire-export.mjs --confirm-quiet-window "$HOME/globalgov-private/acquired"
+unset CLOUDFLARE_D1_EXPORT_TOKEN
+bash infra/self-hosted/rehearse-d1.sh "$HOME/globalgov-private/acquired/primary.sql" "$HOME/globalgov-private/acquired/uk.sql" "$HOME/globalgov-private/rehearsed" "$HOME/globalgov-private/rehearsal.key"
+```
+
+The acquisition directory must not already exist. If the API returns a different signed-download host, use the authenticated Wrangler procedure above; the helper intentionally fails closed rather than accepting arbitrary destinations. Direct acquisition is fixture-tested; the actual export is not executed by CI. Keep acquisition.json private with the encrypted evidence. Compare its two SHA-256 values with verification.json before accepting the result.

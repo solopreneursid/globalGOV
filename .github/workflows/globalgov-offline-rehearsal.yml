@@ -4,6 +4,8 @@ on:
     paths:
       - 'infra/self-hosted/rehears*'
       - 'apps/govexam-radar/postgres-import*.mjs'
+      - 'apps/govexam-radar/d1-acquire-export*.mjs'
+      - 'infra/self-hosted/fixtures/d1-rehearsal.sql'
       - '.github/workflows/globalgov-offline-rehearsal.yml'
 permissions:
   contents: read
@@ -13,6 +15,10 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      - run: node --test apps/govexam-radar/d1-acquire-export.test.mjs
       - name: Test isolated owner workflow with synthetic data only
         run: |
           set -euo pipefail
