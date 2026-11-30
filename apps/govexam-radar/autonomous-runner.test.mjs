@@ -27,10 +27,12 @@ test("bounded discovery reuses official source bytes and makes no additional fet
  const source={url:"https://www.isro.gov.in/ViewAllOpportunities.html",automatedCollectionEnabled:true,reuseApproved:true,adapterVerified:true};
  const bytes=Buffer.from('<a href="/Recruitment/new.pdf">Recruitment notice</a><a href="https://example.com/jobs">untrusted</a>');
  const payload={url:source.url,status:200,contentType:"text/html",bytes};
- const result=discoverFromCollectedPayload(source,payload);
+ const result=await discoverFromCollectedPayload(source,payload);
  assert.equal(result.candidates.length,1);assert.equal(result.publicationAuthorized,false);
- assert.equal(discoverFromCollectedPayload({...source,reuseApproved:false},payload),null);
- assert.equal(discoverFromCollectedPayload(source,{...payload,url:"https://evil.gov.in/jobs"}),null);
- const transport=budgetTransport(async()=>new Response(bytes,{headers:{"content-type":"text/html"}}),{fetchBudget:1,byteBudget:2048},{observe:p=>assert.equal(discoverFromCollectedPayload(source,p).candidates.length,1)});
+ assert.equal(await discoverFromCollectedPayload({...source,reuseApproved:false},payload),null);
+ assert.equal(await discoverFromCollectedPayload(source,{...payload,url:"https://evil.gov.in/jobs"}),null);
+ const transport=budgetTransport(async()=>new Response(bytes,{headers:{"content-type":"text/html"}}),{fetchBudget:1,byteBudget:2048},{observe:async p=>assert.equal((await discoverFromCollectedPayload(source,p)).candidates.length,1)});
  await transport.fetch(source.url);assert.equal(transport.counters.fetches,1);
 });
+
+test("metered hosted database stops subsequent operations and accounts for batch usage",async()=>{const {meterCollectionDb}=await import("./autonomous-runtime-core.mjs");let calls=0;const raw={bind(){return this},async run(){calls++;return{meta:{rows_read:100,rows_written:750}}}};const db={prepare(){return raw}};const usage={reads:0,writes:0},bound=meterCollectionDb(db,usage);await bound.prepare("fixture").run();await bound.prepare("fixture").run();await assert.rejects(bound.prepare("fixture").run(),/budget/);assert.equal(calls,2);assert.equal(usage.writes,1500);});

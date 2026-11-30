@@ -1,3 +1,4 @@
+import {runAutonomousSlot} from "./autonomous-runtime-core.mjs";
 // HQventures globalGOV — zero-dependency Cloudflare Worker, portable Fetch API.
 import { FULL_HTML, FULL_APP_JS } from "./full-ui.mjs";
 import { readReviewedCatalog } from "./reviewed-catalog.mjs";
@@ -274,6 +275,15 @@ export default {
   async scheduled(controller,env,ctx){
     const run=async()=>{
       const task=govradarScheduledTask(controller);
+      if(env?.GLOBALGOV_AUTONOMOUS_RUNNER==="true"){
+        if(!task)return {state:"blocked",reason:"unexpected_cron"};
+        // Exclusive replacement: legacy UK, Manitoba and portal tasks never run in parallel.
+        if(task!=="portals")return {state:"not_due",reason:"autonomous_slot_only"};
+        if(env?.REQUIRE_SOURCE_POLICY_REGISTRY==="true")throw Error("hosted_autonomous_policy_registry_requires_portable_scheduler");
+        const result=await runAutonomousSlot({db:env.DB,requireDbUsage:true});
+        console.log(JSON.stringify({event:"autonomous_collection",state:result.state,outcomes:result.outcomes,usage:result.usage}));
+        return result;
+      }
       const policyRequired=env?.REQUIRE_SOURCE_POLICY_REGISTRY==="true";
       let result;
       if(task==="uk"){

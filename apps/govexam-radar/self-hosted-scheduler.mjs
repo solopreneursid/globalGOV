@@ -1,3 +1,5 @@
+import {runAutonomousSlot} from "./autonomous-runtime-core.mjs";
+import {getScheduledSourcePolicy} from "./source-policy.mjs";
 import worker from "./worker.js";
 import { processDiscoveredPdf } from "./discovered-pdf-scheduler.mjs";
 import { runRecruitmentDiscovery } from "./recruitment-discovery.mjs";
@@ -94,6 +96,11 @@ export function createScheduler({ db, workerImpl = worker, env, now = Date.now, 
     activeTick = (async () => {
       const slot = scheduledSlot(now());
       if (!slot) return { state: "not_due" };
+      if(env.GLOBALGOV_AUTONOMOUS_RUNNER==="true"){
+        if(slot.task!=="portals")return {state:"not_due",reason:"autonomous_slot_only"};
+        if(!env.SOURCE_POLICY_POOL)throw Error("autonomous_policy_registry_required");
+        return runAutonomousSlot({db,now:now(),resolvePolicy:async(source,clock)=>{const p=await getScheduledSourcePolicy(env.SOURCE_POLICY_POOL,source,clock);return p?.commercialReuseApproved===true;}});
+      }
       return runScheduledSlot({ db, workerImpl, env, slot, now: now(), logger, discovery });
     })().finally(() => {
       activeTick = null;
@@ -136,6 +143,7 @@ async function main() {
       DB: db,
       SOURCE_POLICY_POOL: pool,
       REQUIRE_SOURCE_POLICY_REGISTRY: "true",
+      GLOBALGOV_AUTONOMOUS_RUNNER: process.env.GLOBALGOV_AUTONOMOUS_RUNNER||"false",
       USAJOBS_FETCH: fetch,
       ...(process.env.INGEST_HMAC_KEY ? { INGEST_HMAC_KEY: process.env.INGEST_HMAC_KEY } : {}),
       ...(process.env.SSB_AUTOMATED_ACCESS_APPROVED ? { SSB_AUTOMATED_ACCESS_APPROVED: process.env.SSB_AUTOMATED_ACCESS_APPROVED } : {})
