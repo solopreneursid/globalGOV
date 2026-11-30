@@ -50,7 +50,7 @@ export function parseNycSnapshot(rows,now=Date.now()){
   const closingAt=nyStart(close),publishedAt=nyStart(posted);
   if(Date.parse(closingAt)<=now||Date.parse(publishedAt)>now||close<posted||Date.parse(closingAt)>now+365*DAY){reject("not_current");continue;}
   if(now-processAt>14*DAY){reject("stale_record");continue;}
-  const item={sourceRef:id,title,employer,publishedAt,closingAt,sourcePage:evidenceLink(id),applyUrl:NYC_SOURCE.portal,processDate:process};
+  const item={sourceRef:id,title,employer,publishedAt,closingAt,closingDate:close,sourcePage:evidenceLink(id),applyUrl:NYC_SOURCE.portal,processDate:process};
   if(conflicts.has(id)){reject("duplicate_conflict");continue;}
   if(valid.has(id)){
    if(JSON.stringify(valid.get(id))!==JSON.stringify(item)){valid.delete(id);conflicts.add(id);reject("duplicate_conflict");}

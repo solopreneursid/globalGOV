@@ -13,7 +13,7 @@ export async function acquirePublicationSnapshot({account,token,now=Date.now(),f
  if(nyc.status==="fulfilled"){
   const n=nyc.value;
   if(rows.length+n.rows.length>LIMITS.jobs)outcomes.push({source:NYC_SOURCE.id,state:"budget_deferred"});
-  else {for(const r of n.rows)rows.push({source_id:NYC_SOURCE.id,source_ref:r.sourceRef,title:r.title,employer:r.employer,region:"New York City",source_page:r.sourcePage,closing_at:r.closingAt,last_seen_at:now,review_state:"official_feed_unreviewed",life_status:"open",stream:"Unclassified"});
+  else {for(const r of n.rows)rows.push({source_id:NYC_SOURCE.id,source_ref:r.sourceRef,title:r.title,employer:r.employer,region:"New York City",source_page:r.sourcePage,closing_at:r.closingAt,closing_date:r.closingDate,last_seen_at:now,review_state:"official_feed_unreviewed",life_status:"open",stream:"Unclassified"});
    outcomes.push({source:NYC_SOURCE.id,state:"ok",accepted:n.rows.length,sha256:n.sha256,latestProcessAt:n.latestProcessAt});}
  }else outcomes.push({source:NYC_SOURCE.id,state:"unavailable",errorCode:String(nyc.reason?.message||"source_failed").replace(/[^a-zA-Z0-9_]/g,"_").slice(0,80)});
  if(!rows.length)throw Error("no_current_public_sources");
