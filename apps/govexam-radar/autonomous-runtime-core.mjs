@@ -56,7 +56,11 @@ export async function runAutonomousSlot({db,now=Date.now(),fetcher=fetch,sources
  const outcomes=[];let failure=null,maintenanceResult=null,collectionState="not_planned",deferred=[];
  const usage={reads:0,writes:0};const collectionDb=requireDbUsage?meterCollectionDb(db,usage):db;
  try{
-  const history=await historyFor(collectionDb,sources,now),plan=planCollection({sources,history,now,fetchLimit:MAX_FETCH,byteLimit:MAX_BYTES});
+  const history=await historyFor(collectionDb,sources,now),recoveryIds=new Set();
+  for(const failed of sources){const status=history[failed.id];if(!failed.authorityId||!status||status.state==="ok")continue;
+   for(const id of chooseRecoveryChannels({failed,channels:sources,history,now})){const alternative=history[id];if(!alternative||alternative.lastAttempt<status.lastAttempt)recoveryIds.add(id);}
+  }
+  const plan=planCollection({sources,history,now,fetchLimit:MAX_FETCH,byteLimit:MAX_BYTES,recoveryIds:[...recoveryIds]});
   deferred=plan.deferred;collectionState=plan.selected.length?"attempted":"idle";
   // Fixed slot allocation across all sources: never borrow another slot's budget.
   let fetches=0,bytes=0;
