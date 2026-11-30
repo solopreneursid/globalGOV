@@ -205,7 +205,7 @@ export function parseRobotsRules(text, userAgent = "globalGOV", requestPath = "/
 
 async function readBounded(response, maxBytes) {
   const advertised = Number(response.headers.get("content-length") || 0);
-  if (Number.isFinite(advertised) && advertised > maxBytes) throw new Error("source_response_too_large");
+  if (Number.isFinite(advertised) && advertised > maxBytes) { await response.body?.cancel().catch(() => {}); throw new Error("source_response_too_large"); }
   if (!response.body) return new Uint8Array(0);
   const reader = response.body.getReader();
   const chunks = [];
@@ -295,7 +295,10 @@ export async function fetchOfficialSource({
       await robots.body?.cancel().catch(() => {});
       throw new Error("robots_content_type_unconfirmed");
     }
-    const robotsBody = new TextDecoder("utf-8", { fatal: true }).decode(await readBounded(robots, 8192));
+    let robotsBytes;
+    try { robotsBytes = await readBounded(robots, 8192); }
+    catch (error) { if (error.message === "source_response_too_large") throw new Error("robots_response_too_large"); throw error; }
+    const robotsBody = new TextDecoder("utf-8", { fatal: true }).decode(robotsBytes);
     const decision = parseRobotsRules(robotsBody, userAgent, target.pathname + target.search);
     if (!decision.allowed) throw new Error("robots_disallow");
     crawlDelayMs=decision.delayMs||0;

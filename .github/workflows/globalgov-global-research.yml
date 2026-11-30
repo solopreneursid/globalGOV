@@ -1,0 +1,24 @@
+name: globalGOV global source research
+on:
+  pull_request:
+    paths:
+      - 'apps/govexam-radar/france-csp-probe.mjs'
+      - 'apps/govexam-radar/global-expansion.test.mjs'
+      - 'apps/govexam-radar/static-product-ui.mjs'
+      - 'apps/govexam-radar/global-coverage-plan.mjs'
+      - 'apps/govexam-radar/source-connectors.mjs'
+      - '.github/workflows/globalgov-global-research.yml'
+permissions:
+  contents: read
+jobs:
+  research:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      - run: node --test apps/govexam-radar/global-expansion.test.mjs apps/govexam-radar/global-coverage-plan.test.mjs apps/govexam-radar/source-connectors.test.mjs apps/govexam-radar/spain-boe-probe.test.mjs
+      - name: Native France metadata check
+        run: node apps/govexam-radar/france-csp-probe.mjs
