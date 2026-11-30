@@ -18,5 +18,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '26'
-      - run: node --test apps/govexam-radar/nrw-preview.test.mjs apps/govexam-radar/publication-registry.test.mjs
+      - run: node --test apps/govexam-radar/nrw-preview.test.mjs apps/govexam-radar/publication-registry.test.mjs apps/govexam-radar/publication-reconcile.test.mjs
       - run: node apps/govexam-radar/nrw-preview-smoke.mjs

@@ -3,6 +3,7 @@
 import {probeNrw,berlinDay} from "./germany-nrw-probe.mjs";
 import {fetchOfficialSource} from "./source-connectors.mjs";
 import {sourceRights} from "./source-rights.mjs";
+import {reconcilePublicationCandidates} from "./publication-reconcile.mjs";
 const ID="de-nrw-public-jobs",HOST="api.karriere.nrw",PATH="/v1.0/opennrw/stellenausschreibungen/",UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const date=/^20\d{2}-\d{2}-\d{2}$/;
 export function berlinDayStart(day){
@@ -28,13 +29,14 @@ export async function verifyNrwDetail(row,{fetcher=fetch,sleep}={}){
  const data=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(r.bytes));
  // Exact identity and date must agree; no contact data copied.
  const x=data?.uuid?data:data?.item;
- if(x?.uuid?.toLowerCase()!==row.sourceRef||(x.deadline??x.bewerbungsfrist)!==row.closingDate||(x.title??x.titel_der_stelle)!==row.title)throw Error("nrw_detail_mismatch");
+ if(x?.uuid?.toLowerCase()!==row.sourceRef||(x.deadline??x.bewerbungsfrist)!==row.closingDate||(x.title??x.titel_der_stelle)!==row.title){const e=Error("nrw_detail_mismatch");e.diagnostics={rootKeys:Object.keys(data??{}).slice(0,30).filter(k=>/^[a-zA-Z_][a-zA-Z0-9_]{0,50}$/.test(k)),detailKeys:Object.keys(x??{}).slice(0,30).filter(k=>/^[a-zA-Z_][a-zA-Z0-9_]{0,50}$/.test(k)),idMatches:x?.uuid?.toLowerCase()===row.sourceRef,deadlineMatches:(x?.deadline??x?.bewerbungsfrist)===row.closingDate,titleMatches:(x?.title??x?.titel_der_stelle)===row.title};throw e;}
  return true;
 }
 export async function buildNrwPreview({fetcher=fetch,sleep,now=Date.now(),maxPages=2,maxDetails=2}={}){
  if(sourceRights(ID)?.commercialReuseApprovedForCurrentFields!==true||!Number.isSafeInteger(maxDetails)||maxDetails<1||maxDetails>5)throw Error("nrw_preview_policy");
- const observed=await probeNrw({fetcher,sleep,now,maxPages}),rows=[];let detailRejected=0;
- for(const row of observed.rows.slice(0,maxDetails)){try{const mapped=toNrwPreviewRow(row,now);await verifyNrwDetail(row,{fetcher,sleep});rows.push(mapped);}catch{detailRejected++;}}
- if(!rows.length)throw Error("nrw_no_verified_preview_rows");
- return {rows,generatedAt:now,sourceHealthy:true,usage:{researchPreview:true,partial:true,observed:observed.rows.length,detailVerified:rows.length,detailRejected,sha256:observed.sha256,pagination:observed.pagination??null}};
+ const observed=await probeNrw({fetcher,sleep,now,maxPages}),rows=[];let detailRejected=0;const detailErrors=[];
+ for(const row of observed.rows.slice(0,maxDetails)){try{const mapped=toNrwPreviewRow(row,now);await verifyNrwDetail(row,{fetcher,sleep});rows.push(mapped);}catch(e){detailRejected++;detailErrors.push({code:String(e.message).slice(0,80),diagnostics:e.diagnostics??null});}}
+ if(!rows.length){const e=Error("nrw_no_verified_preview_rows");e.diagnostics=detailErrors;throw e;}
+ const reconciled=reconcilePublicationCandidates(rows.map(row=>({id:row.source_ref,sourceId:ID,reference:row.source_ref,issuerReferenceVerified:true,evidenceSha256:observed.sha256,observedAt:now,admitted:true,row})),{now});
+ return {rows:reconciled.rows,generatedAt:now,sourceHealthy:true,usage:{researchPreview:true,partial:true,observed:observed.rows.length,detailVerified:rows.length,detailRejected,sha256:observed.sha256,pagination:observed.pagination??null}};
 }
