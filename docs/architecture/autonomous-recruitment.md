@@ -31,3 +31,7 @@ Runtime integration also applies bounded expiry and revision cleanup inside the 
 Explicit staging-only autonomous mode binding is preserved by deployment tooling. Legacy UK :20 to autonomous :00 cutover has a 2h40 gap; due threshold is 2h30. Native DfE collection reserves a source audit before writes, closing the publication gate if interrupted. No production change. Existing approved source scope unchanged.
 
 Hosted run 46357201554 detected an older alias generation after upload. Require HTTP cache revalidation for catalogue assets and allow up to nine ten-second propagation retries for a valid older manifest, with exact generation required before all hosted checks. A newer generation is never accepted as this release. No change to source eligibility or production authorization.
+
+## Native cutover rehearsal
+
+A one-shot native compatibility workflow executes the exact approved runtime collectors against real official source responses and an ephemeral SQLite database with the existing schema. No production data, secrets, additional recurring schedules or deployment. This is a compatibility rehearsal, not evidence of unattended scheduled operation. Any source failure blocks cutover acceptance until assessed.
