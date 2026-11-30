@@ -2,9 +2,9 @@ name: globalGOV static zero-cost profile
 on:
   push:
     branches: [main, infra/zero-cost-static-publisher]
-    paths: ['apps/govexam-radar/static-*','apps/govexam-radar/zero-cost-*','.github/workflows/globalgov-static.yml']
+    paths: ['apps/govexam-radar/static-*','apps/govexam-radar/regional-sources.mjs','apps/govexam-radar/zero-cost-*','.github/workflows/globalgov-static.yml']
   pull_request:
-    paths: ['apps/govexam-radar/static-*','apps/govexam-radar/zero-cost-*','.github/workflows/globalgov-static.yml']
+    paths: ['apps/govexam-radar/static-*','apps/govexam-radar/regional-sources.mjs','apps/govexam-radar/zero-cost-*','.github/workflows/globalgov-static.yml']
   workflow_dispatch:
   schedule:
     - cron: '47 * * * *'
@@ -91,7 +91,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.GLOBALGOV_CF_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.GLOBALGOV_PAGES_TOKEN }}
           GLOBALGOV_ZERO_COST_APPROVED: ${{ vars.GLOBALGOV_ZERO_COST_APPROVED }}
-          GLOBALGOV_PRODUCTION_APPROVAL: ${{ vars.GLOBALGOV_PRODUCTION_APPROVAL }}
+          GLOBALGOV_PRODUCTION_APPROVAL: "" # product scope reset: explicit new release acceptance required
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           node apps/govexam-radar/static-deploy-preflight.mjs > "$RUNNER_TEMP/preflight.json"

@@ -45,8 +45,8 @@ test("atomic output does not overwrite existing release or leave an invalid dire
 });
 function dbFixture(){
  const sql=new DatabaseSync(":memory:");
- sql.exec("CREATE TABLE source_ingest_runs(id TEXT,source_id TEXT,started_at INTEGER,finished_at INTEGER,state TEXT,details TEXT,error_code TEXT); CREATE TABLE official_job_notices(id TEXT,source_id TEXT,title TEXT,employer TEXT,region TEXT,source_page TEXT,closing_at TEXT,last_seen_at INTEGER,review_state TEXT,life_status TEXT,source_ref TEXT);");
- sql.prepare("INSERT INTO official_job_notices VALUES(?,?,?,?,?,?,?,?,?,?,?)").run("test",...Object.values(row),"test-ref");
+ sql.exec("CREATE TABLE source_ingest_runs(id TEXT,source_id TEXT,started_at INTEGER,finished_at INTEGER,state TEXT,details TEXT,error_code TEXT); CREATE TABLE official_job_notices(id TEXT,source_id TEXT,title TEXT,employer TEXT,region TEXT,source_page TEXT,closing_at TEXT,last_seen_at INTEGER,review_state TEXT,life_status TEXT,source_ref TEXT,stream TEXT);");
+ sql.prepare("INSERT INTO official_job_notices VALUES(?,?,?,?,?,?,?,?,?,?,?,?)").run("test",...Object.values(row),"test-ref","Technical");
  const add=sql.prepare("INSERT INTO source_ingest_runs VALUES(?,?,?,?,?,?,?)");
  for(const t of [now-hour,now-4*hour])add.run(String(t),row.source_id,t,t+100,"ok",'{"origin":"scheduled"}',null);
  return sql;
@@ -117,10 +117,10 @@ test("ISRO requires complete native snapshots and latest membership independentl
  try{
   const add=db.prepare("INSERT INTO source_ingest_runs VALUES(?,?,?,?,?,?,?)");
   for(const t of [now-hour,now-4*hour])add.run(source+t,source,t,t+100,"ok",'{"origin":"scheduled","snapshot":"complete"}',null);
-  const insert=db.prepare("INSERT INTO official_job_notices VALUES(?,?,?,?,?,?,?,?,?,?,?)");
+  const insert=db.prepare("INSERT INTO official_job_notices VALUES(?,?,?,?,?,?,?,?,?,?,?,?)");
   const india={...row,source_id:source,title:"Synthetic Indian engineer",employer:"ISRO",region:"ISRO",source_page:"https://www.isro.gov.in/Recruitment.html",last_seen_at:now-hour};
-  insert.run("india-current",...Object.values(india),"india-ref");
-  insert.run("india-old",...Object.values({...india,last_seen_at:now-hour-1}),"old-ref");
+  insert.run("india-current",...Object.values(india),"india-ref","Technical");
+  insert.run("india-old",...Object.values({...india,last_seen_at:now-hour-1}),"old-ref","Technical");
   const args=[row.source_id,now-8*hour,2*hour,now-5*hour,now+60000,row.source_id,new Date(now).toISOString(),now-5*86400000,10001];
   const rows=db.prepare(SNAPSHOT_SQL).all(...args);
   assert.equal(rows.length,2);
@@ -246,3 +246,5 @@ test("scheduled refresh requires a tested exact revision and verifies live snaps
  assert.equal((await checkLiveHealth({mode:"preview",latestDeployment,now,fetcher:response})).healthy,false);
  assert.equal((await checkLiveHealth({mode:"preview",latestDeployment,now,fetcher:async()=>new Response("error",{status:503})})).healthy,false);
 });
+
+test("full product scope is retained, not replaced by a vacancy index",async()=>{const {files}=compileCatalogue(snapshot);const {productDirectory}=await import("./static-product-ui.mjs");const home=files.get("index.html");for(const id of ["radar","alerts","feeds","saved","community","guide"])assert.match(home,new RegExp('id="'+id+'"'));for(const name of ["UPSC","Staff Selection Commission","Jharkhand Public Service Commission"])assert.ok(home.includes(name));assert.ok(productDirectory().length>=58);assert.match(home,/Community posting is paused/);assert.match(home,/No verified examination-event feed/);assert.doesNotThrow(()=>new Function(files.get("product.js")));assert.doesNotMatch(files.get("product.js"),/\/api\//);});
