@@ -259,3 +259,5 @@ test("healthy Indian publication is independent of a failed UK source",()=>{
  const rows=db.prepare(SNAPSHOT_SQL).all(...args);assert.deepEqual(rows.map(r=>r.source_id),[source]);assert.equal(compileCatalogue({...snapshot,rows}).manifest.jobs,1);
  }finally{db.close();}
 });
+
+test("release assets require revalidation across catalogue generations",()=>{const {files}=compileCatalogue(snapshot);assert.match(files.get("_headers"),/Cache-Control: no-cache, max-age=0, must-revalidate/);assert.doesNotMatch(files.get("_headers"),/max-age=300/);});

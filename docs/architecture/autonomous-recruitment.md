@@ -29,3 +29,5 @@ Runtime integration also applies bounded expiry and revision cleanup inside the 
 ## Staging cutover hardening
 
 Explicit staging-only autonomous mode binding is preserved by deployment tooling. Legacy UK :20 to autonomous :00 cutover has a 2h40 gap; due threshold is 2h30. Native DfE collection reserves a source audit before writes, closing the publication gate if interrupted. No production change. Existing approved source scope unchanged.
+
+Hosted run 46357201554 detected an older alias generation after upload. Require HTTP cache revalidation for catalogue assets and allow up to nine ten-second propagation retries for a valid older manifest, with exact generation required before all hosted checks. A newer generation is never accepted as this release. No change to source eligibility or production authorization.

@@ -15,8 +15,18 @@ async function get(path,status=200){
  assert.ok(transferred<=16*1024*1024,"hosted verification byte budget exceeded");
  return {r,text:new TextDecoder().decode(bytes)};
 }
-const {text:manifest}=await get("/index/manifest.json");
-const m=JSON.parse(manifest);
+// Cloudflare alias propagation is asynchronous. Retry only a valid older
+// generation, never accept a different/newer deployment as this release.
+let m;
+for(let attempt=0;attempt<10;attempt++){
+ const {text:manifest}=await get("/index/manifest.json");
+ m=JSON.parse(manifest);
+ assert.ok(Number.isSafeInteger(m.generatedAt),"invalid hosted generation");
+ if(m.generatedAt===expected.generatedAt)break;
+ assert.ok(m.generatedAt<expected.generatedAt,"unexpected newer hosted generation");
+ if(attempt===9)throw Error("hosted_alias_generation_not_propagated");
+ await new Promise(resolve=>setTimeout(resolve,10000));
+}
 assert.equal(m.generatedAt,expected.generatedAt);assert.equal(m.count,expected.jobs);
 assert.ok(Date.now()<m.validUntil);assert.ok(Array.isArray(m.globalShards)&&m.globalShards.length<=40);
 assert.equal(m.shards.reduce((n,s)=>n+s.count,0),m.count);
