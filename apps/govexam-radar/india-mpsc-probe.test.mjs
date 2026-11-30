@@ -7,3 +7,5 @@ test("specific deadline and identity are required; IST converted exactly",()=>{a
 test("robots restriction prevents fetching homepage or PDFs",async()=>{let n=0;await assert.rejects(probe({now,fetcher:async()=>{n++;return new Response(null,{status:302})},sleep:async()=>{}}),/robots_access_unconfirmed_302/);assert.equal(n,1);});
 
 test("first-page identity excludes historic references and recognizes Unicode PDF typography",()=>{const first=text.replace("On-line","On–line");assert.equal(deadlineEvidence(first+"\fAdvt No. 04/2024-2025",now).closingAt,"2026-12-26T11:30:00.000Z");assert.throws(()=>deadlineEvidence("  \f  ",now),/pdf_text_missing/);});
+
+test("scan helper runs one rasterization and one OCR process, and returns research text",async()=>{const {scanFirstPage}=await import("./india-mpsc-probe.mjs");const calls=[];const value=scanFirstPage(Buffer.from("%PDF-1.4\nfixture"),{run:(cmd,args,options)=>{calls.push(cmd);assert.ok(options.timeout<=20000);return cmd==="tesseract"?text:"";}});assert.deepEqual(calls,["pdftoppm","tesseract"]);assert.equal(value,text);});

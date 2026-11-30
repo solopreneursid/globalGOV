@@ -16,5 +16,8 @@ jobs:
         with:
           node-version: '26'
       - run: node --test apps/govexam-radar/india-mpsc-probe.test.mjs
-      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends poppler-utils
-      - run: node apps/govexam-radar/india-mpsc-probe.mjs
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends poppler-utils tesseract-ocr tesseract-ocr-eng
+      - name: Verify native document extraction and at most one research-only scan fallback
+        env:
+          GLOBALGOV_MPSC_SCAN_RESEARCH: 'true'
+        run: node apps/govexam-radar/india-mpsc-probe.mjs

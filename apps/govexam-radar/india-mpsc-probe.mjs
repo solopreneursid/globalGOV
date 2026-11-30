@@ -3,6 +3,10 @@ import {fetchOfficialSource} from "./source-connectors.mjs";
 import {extractPdfText} from "./recruitment-document.mjs";
 import {createHash} from "node:crypto";
 import {pathToFileURL} from "node:url";
+import {execFileSync} from "node:child_process";
+import {mkdtempSync,writeFileSync,rmSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
 const HOST="mpsc.meghalaya.gov.in",ORIGIN="https://"+HOST;
 const source={id:"india-meghalaya-psc",url:ORIGIN+"/"};
 const MONTHS=["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"];
@@ -32,20 +36,38 @@ export function deadlineEvidence(raw,now=Date.now()){
  const end=local-19800000;
  return {reference:refs[0],closingAt:new Date(end).toISOString(),candidateCurrent:end>now,publicationAuthorized:false};
 }
-export async function probe({fetcher=fetch,now=Date.now(),extract=extractPdfText,sleep}={}){
+// Only when ordinary text extraction is empty, allow one bounded research OCR
+// of the first page. No OCR-derived record can be automatically published.
+export function scanFirstPage(bytes,{run=execFileSync}={}){
+ if(!Buffer.isBuffer(bytes)||bytes.length>5*1024*1024||bytes.subarray(0,5).toString()!=="%PDF-")throw Error("invalid_scan_pdf");
+ const dir=mkdtempSync(join(tmpdir(),"globalgov-mpsc-scan-"));
+ try{
+  const path=join(dir,"notice.pdf"),image=join(dir,"page");
+  writeFileSync(path,bytes,{mode:0o600,flag:"wx"});
+  run("pdftoppm",["-f","1","-l","1","-scale-to","2200","-gray","-png","-singlefile",path,image],{timeout:12000,maxBuffer:65536,stdio:["ignore","pipe","pipe"]});
+  const text=run("tesseract",[image+".png","stdout","-l","eng","--psm","6"],{timeout:20000,maxBuffer:128*1024,encoding:"utf8",stdio:["ignore","pipe","pipe"],env:{...process.env,OMP_THREAD_LIMIT:"1"}});
+  if(typeof text!=="string"||!text.trim())throw Error("scan_text_missing");
+  return text;
+ }finally{rmSync(dir,{recursive:true,force:true});}
+}
+export async function probe({fetcher=fetch,now=Date.now(),extract=extractPdfText,sleep,scan=null}={}){
  const access={sourceId:source.id,host:HOST,automatedCollectionEnabled:true,automationStatus:"documented_research_only",allowedPaths:["/"],allowedContentTypes:["text/html"]};
  const html=await fetchOfficialSource({source,url:source.url,fetcher,policyOverride:access,maxBytes:2*1024*1024,sleep});
  const links=discoverAdvertisements(new TextDecoder("utf-8",{fatal:true}).decode(html.bytes),now),results=[];
+ let scanAttempted=false;
  for(const url of links){
   try{
    const policy={...access,allowedPaths:[new URL(url).pathname],allowedContentTypes:["application/pdf"]};
    const r=await fetchOfficialSource({source,url,fetcher,policyOverride:policy,maxBytes:5*1024*1024,sleep});
    const bytes=Buffer.from(r.bytes),raw=extract(bytes,{ocr:false});
    const diagnostic={textChars:raw.trim().length,firstPageChars:raw.split("\f")[0].trim().length,headerDetected:/MEGHALAYA\s+PUBLIC\s+SERVICE\s+COMMISSION/i.test(raw),applicationDetected:/Applications\s+are\s+invited/i.test(raw),documentSha256:createHash("sha256").update(bytes).digest("hex")};
-   let evidence;try{evidence=deadlineEvidence(raw,now);}catch(error){results.push({url,state:"blocked",errorCode:String(error.message).slice(0,100),diagnostic,publicationAuthorized:false});continue;}
+   let evidence;try{evidence=deadlineEvidence(raw,now);}catch(error){
+    if(error.message==="pdf_text_missing"&&scan&&!scanAttempted){scanAttempted=true;try{const scanText=scan(bytes),candidate=deadlineEvidence(scanText,now);results.push({url,state:"scan_research_candidate",scanEvidence:candidate,diagnostic,publicationAuthorized:false});continue;}catch(scanError){diagnostic.scanError=String(scanError.message).slice(0,100);}}
+    results.push({url,state:"blocked",errorCode:String(error.message).slice(0,100),diagnostic,publicationAuthorized:false});continue;
+   }
    results.push({url,...evidence,diagnostic,sha256:createHash("sha256").update(bytes).digest("hex")});
   }catch(e){results.push({url,state:"blocked",errorCode:String(e.message).slice(0,100),publicationAuthorized:false});}
  }
  return {researchOnly:true,discovered:links.length,results};
 }
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){try{const r=await probe();console.log(JSON.stringify(r));if(!r.results.some(x=>x.candidateCurrent))process.exitCode=1;}catch(e){console.log(JSON.stringify({researchOnly:true,state:"blocked",errorCode:String(e.message).slice(0,100)}));process.exitCode=1;}}
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){try{const r=await probe({scan:process.env.GLOBALGOV_MPSC_SCAN_RESEARCH==="true"?scanFirstPage:null});console.log(JSON.stringify(r));if(!r.results.some(x=>x.candidateCurrent))process.exitCode=1;}catch(e){console.log(JSON.stringify({researchOnly:true,state:"blocked",errorCode:String(e.message).slice(0,100)}));process.exitCode=1;}}
