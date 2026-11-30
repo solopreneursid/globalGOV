@@ -1,0 +1,2 @@
+import {buildNrwPreview} from "./nrw-preview.mjs";import {compileCatalogue} from "./static-publisher.mjs";
+try{const snapshot=await buildNrwPreview();const release=compileCatalogue({...snapshot,researchPreview:true});console.log(JSON.stringify({state:"ok",jobs:release.manifest.jobs,usage:snapshot.usage,publicationAuthorized:false}));}catch(e){console.log(JSON.stringify({state:"blocked",errorCode:String(e.message).slice(0,100),publicationAuthorized:false}));process.exitCode=1;}

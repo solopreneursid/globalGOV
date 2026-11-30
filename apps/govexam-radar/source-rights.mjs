@@ -4,6 +4,7 @@
 // not a legal opinion or a substitute for written permission where required.
 export const NYC_SOURCE=Object.freeze({id:"us-nyc-dcas-open-jobs",name:"New York City — DCAS",country:"United States",url:"https://data.cityofnewyork.us/resource/kpav-sd4t.json",portal:"https://cityjobs.nyc.gov/"});
 const RIGHT_ENTRIES=[
+ {id:"de-nrw-public-jobs",reuseStatus:"conditional_open_licence",commercialReuseApprovedForCurrentFields:true,licence:"Datenlizenz Deutschland – Namensnennung 2.0",licenceUrl:"https://www.govdata.de/dl-de/by-2-0",termsUrl:"https://developer.karriere.nrw/",officialSourceUrl:"https://api.karriere.nrw/v1.0/opennrw/suche",attribution:"Source: Land Nordrhein-Westfalen / Karriere.NRW; Datenlizenz Deutschland – Namensnennung 2.0. Filtered factual metadata; dates used as conservative visibility cutoffs.",note:"Public Open.NRW endpoint explicitly permits use in job portals; preview only until operational release gates pass. No contact details, descriptions or inferred eligibility."},
  {
   id:"us-nyc-dcas-open-jobs",
   reuseStatus:"conditional_open_data",
