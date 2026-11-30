@@ -44,13 +44,13 @@ async function getHtml(source,url,fetcher,sleep){
  const r=await fetchOfficialSource({source,url:u.href,policyOverride:policy,fetcher,sleep,maxBytes:2*1024*1024});
  return {html:new TextDecoder("utf-8",{fatal:true}).decode(r.bytes),sha256:createHash("sha256").update(r.bytes).digest("hex")};
 }
-export async function discoverRegional({target,fetcher=fetch,sleep}={}){
+export async function discoverRegional({target,fetcher=fetch,sleep,includeCandidates=false}={}){
  const source=Object.hasOwn(sources,target)?sources[target]:null;if(!source)throw Error("unknown_regional_target");
  const r=await getHtml(source,source.url,fetcher,sleep);
  const rows=target==="india-meghalaya"?parseMeghalaya(r.html):parseDpsa(r.html);
  if(!rows.length)throw Error("regional_no_candidates");
- let documents=0,latest=null;
- if(target==="south-africa"){latest=rows[0];const d=await getHtml(source,latest.officialUrl,fetcher,sleep);documents=parseDpsaDocuments(d.html,latest).length;if(!documents)throw Error("dpsa_no_documents");}
- return {sourceId:source.id,policyUrl:source.policyUrl,candidates:rows.length,documents,latest,sha256:r.sha256,publicationAuthorized:false};
+ let documents=0,latest=null,documentRows=[];
+ if(target==="south-africa"){latest=rows[0];const d=await getHtml(source,latest.officialUrl,fetcher,sleep);documentRows=parseDpsaDocuments(d.html,latest);documents=documentRows.length;if(!documents)throw Error("dpsa_no_documents");}
+ return {sourceId:source.id,policyUrl:source.policyUrl,candidates:rows.length,documents,latest,sha256:r.sha256,publicationAuthorized:false,...(includeCandidates?{candidateRows:target==="south-africa"?documentRows:rows}: {})};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){try{console.log(JSON.stringify(await discoverRegional({target:process.argv[2]})));}catch(e){console.log(JSON.stringify({target:process.argv[2],state:"blocked",errorCode:String(e.message).slice(0,100),publicationAuthorized:false}));process.exitCode=1;}}
