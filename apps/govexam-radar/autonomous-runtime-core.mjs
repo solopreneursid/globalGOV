@@ -7,11 +7,13 @@ import {fetchOfficialSource,sourceAutomationPolicy} from "./source-connectors.mj
 import {discoverRecruitmentLinks} from "./recruitment-link-parser.mjs";
 import {sourcePolicyAllowsUrl} from "./source-policy.mjs";
 import {expireKnownDeadlines} from "./notice-lifecycle.mjs";
+import {classifyAcquisitionFailure,chooseRecoveryChannels} from "./autonomous-acquisition.mjs";
+import {canonicalAuthority} from "./authority-registry.mjs";
 const H=3600000,SLOT=3*H,LEDGER="globalgov-autonomous-budget";
 const MAX_FETCH=ENGINE_LIMITS.fetchesPerDay/8,MAX_BYTES=ENGINE_LIMITS.bytesPerDay/8;
 const safeCode=e=>String(e?.message||e||"collection_failed").replace(/[^a-zA-Z0-9_]/g,"_").slice(0,100);
 const configs=[{id:DFE_SOURCE.id,url:DFE_SOURCE.api,run:async(db,transport,now)=>ingestDfE(db,async url=>{const source={id:DFE_SOURCE.id,url:DFE_SOURCE.api};const r=await fetchOfficialSource({source,url:String(url),policyOverride:sourceAutomationPolicy(source),fetcher:transport,maxBytes:2*1024*1024,minIntervalMs:5000});return new Response(r.bytes,{status:r.status,headers:{"content-type":r.contentType}});},now,{origin:"scheduled",reserveAudit:true}),priority:5},{id:ISRO_SOURCE.id,url:ISRO_SOURCE.url,run:ingestIsro,priority:10}];
-export function approvedCollectors(){return configs.map(s=>{const policy=sourceAutomationPolicy(s);return {...s,intervalMs:SLOT-30*60000,fetchBudget:2,byteBudget:2*1024*1024,automatedCollectionEnabled:policy.automatedCollectionEnabled,reuseApproved:policy.commercialReuseApproved,adapterVerified:true};});}
+export function approvedCollectors(){return configs.map(s=>{const policy=sourceAutomationPolicy(s);return {...s,authorityId:canonicalAuthority(s.id),intervalMs:SLOT-30*60000,fetchBudget:2,byteBudget:2*1024*1024,automatedCollectionEnabled:policy.automatedCollectionEnabled,reuseApproved:policy.commercialReuseApproved,adapterVerified:true};});}
 export function slotFor(now){if(!Number.isSafeInteger(now)||now<=0)throw Error("invalid_clock");return Math.floor(now/SLOT)*SLOT;}
 export async function claimSlot(db,now){
  const slot=slotFor(now);
@@ -28,7 +30,8 @@ async function historyFor(db,sources,now){
   const r=await db.prepare("SELECT started_at,state,error_code FROM source_ingest_runs WHERE source_id=? AND started_at<=? ORDER BY started_at DESC,finished_at DESC LIMIT 6").bind(s.id,now).all();
   const records=r.results||[];if(!records.length)continue;
   let failures=0;for(const item of records){if(item.state==="ok")break;failures++;}
-  result[s.id]={lastAttempt:Number(records[0].started_at),failures,state:records[0].state==="ok"?"ok":/robots|policy|restricted|forbidden/i.test(records[0].error_code||"")?"restricted":"error"};
+  const diagnosis=classifyAcquisitionFailure(records[0].error_code);
+  result[s.id]={lastAttempt:Number(records[0].started_at),failures,state:records[0].state==="ok"?"ok":diagnosis.state,errorCode:records[0].error_code,minimumDelayMs:records[0].state==="ok"?0:diagnosis.delayMs};
  }
  return result;
 }
@@ -67,7 +70,11 @@ export async function runAutonomousSlot({db,now=Date.now(),fetcher=fetch,sources
     const guarded=policy?constrainTransport(transport.fetch,policy):transport.fetch;
     result=await source.run(collectionDb,guarded,now);if(result?.state!=="ok")throw Error(result?.errorCode||"source_failed");}
    catch(e){result={state:"error",errorCode:safeCode(e)};}
-   outcomes.push({id:source.id,state:result.state,accepted:result.accepted||0,errorCode:result.errorCode||null,...transport.counters,discovered:result.state==="ok"?discovered.slice(0,1):[]});
+   const diagnosis=result.state==="ok"?null:classifyAcquisitionFailure(result.errorCode);
+   const alternatives=diagnosis&&source.authorityId?chooseRecoveryChannels({failed:source,channels:sources,history,now}):[];
+   outcomes.push({id:source.id,state:result.state,accepted:result.accepted||0,errorCode:result.errorCode||null,...transport.counters,discovered:result.state==="ok"?discovered.slice(0,1):[],diagnosis,alternatives});
+   // Persist runner-level failures even when a collector never reached its own audit.
+   if(diagnosis){const audit=await collectionDb.prepare("INSERT INTO source_ingest_runs(id,source_id,started_at,finished_at,state,http_status,received,accepted,discarded,error_code,details) VALUES(?,?,?, ?,\'error\',NULL,0,0,0,?,?) ON CONFLICT(id) DO NOTHING").bind(key+":"+source.id,source.id,now,Math.max(now,Date.now()),result.errorCode,JSON.stringify({origin:"runner_failure",diagnosis,alternatives})).run();if(audit?.meta?.changes!==1)throw Error("source_failure_audit_unconfirmed");}
   }
   if(maintenance){maintenanceResult=await expireKnownDeadlines(collectionDb,now);if(maintenanceResult.error)throw Error("autonomous_maintenance_failed");}
  }catch(e){failure=safeCode(e);}
