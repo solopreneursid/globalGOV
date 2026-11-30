@@ -54,7 +54,7 @@ export function scanFirstPage(bytes,{run=execFileSync}={}){
 // Cross-check the current official advertisement index, not the document filename
 // alone. Index summary is never treated as an individual vacancy count.
 const plain=s=>s.replace(/<!--[^]*?-->/g,"").replace(/<[^>]*>/g," ").replace(/&nbsp;|&#160;/gi," ").replace(/&amp;/gi,"&").replace(/\s+/g," ").trim();
-function canonicalReference(s){const m=/^(?:No\.?\s*)?0*(\d+)\/(20\d{2})-(20\d{2})$/i.exec(s.trim());return m?m.slice(1).join("/"):null;}
+function canonicalReference(s){const m=/^(?:No\.?\s*)?0*(\d+)\/(20\d{2})-(20\d{2})$/i.exec(s.trim());return m?m[1]+"/"+m[2]+"-"+m[3]:null;}
 export function corroborateIndex(html,{url,reference,now=Date.now()}){
  if(typeof html!=="string"||Buffer.byteLength(html)>2*1024*1024)throw Error("index_size");
  const u=new URL(url),expected=canonicalReference(reference);
