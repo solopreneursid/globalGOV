@@ -50,10 +50,44 @@ export function scanFirstPage(bytes,{run=execFileSync}={}){
   return text;
  }finally{rmSync(dir,{recursive:true,force:true});}
 }
+
+// Cross-check the current official advertisement index, not the document filename
+// alone. Index summary is never treated as an individual vacancy count.
+const plain=s=>s.replace(/<!--[^]*?-->/g,"").replace(/<[^>]*>/g," ").replace(/&nbsp;|&#160;/gi," ").replace(/&amp;/gi,"&").replace(/\s+/g," ").trim();
+function canonicalReference(s){const m=/^(?:No\.?\s*)?0*(\d+)\/(20\d{2})-(20\d{2})$/i.exec(s.trim());return m?m.slice(1).join("/"):null;}
+export function corroborateIndex(html,{url,reference,now=Date.now()}){
+ if(typeof html!=="string"||Buffer.byteLength(html)>2*1024*1024)throw Error("index_size");
+ const u=new URL(url),expected=canonicalReference(reference);
+ if(!expected||u.origin!==ORIGIN||!/^\/advt\/Advt[^/]+\.pdf$/i.test(u.pathname))throw Error("invalid_index_reference");
+ const rows=[];
+ for(const m of html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr\s*>/gi)){
+  const cells=[...m[1].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td\s*>/gi)].map(x=>x[1]);
+  if(cells.length<3)continue;
+  const dm=/^(\d{1,2})[-/](\d{1,2})[-/](20\d{2})$/.exec(plain(cells[2]));
+  if(!dm)continue;
+  const day=Number(dm[1]),month=Number(dm[2]),year=Number(dm[3]),issued=Date.UTC(year,month-1,day);
+  if(new Date(issued).getUTCDate()!==day||new Date(issued).getUTCMonth()!==month-1||issued>now+86400000)throw Error("invalid_index_issue_date");
+  const ref=canonicalReference(plain(cells[0])),summary=plain(cells[1]);
+  const links=[...cells[1].matchAll(/\bhref\s*=\s*["']([^"']+)["']/gi)].map(x=>{try{return new URL(x[1],ORIGIN).href;}catch{return "";}}); 
+  rows.push({ref,summary,issued,links});
+ }
+ const matched=rows.filter(r=>r.ref===expected&&r.links.includes(u.href)&&/Applications are invited/i.test(r.summary));
+ if(matched.length!==1)throw Error("index_reference_unconfirmed");
+ const row=matched[0];
+ // A later ambiguous notice could alter the closing date, eligibility or status.
+ // Hold the candidate rather than assume a cancellation or ignore an amendment.
+ const later=rows.filter(r=>r.issued>=row.issued&&r!==row&&(!r.ref||! /Applications are invited/i.test(r.summary)));
+ if(later.length)throw Error("later_index_notice_requires_assessment");
+ if(row.summary.length>2000)throw Error("index_summary_too_long");
+ return {reference:expected,issuedAt:new Date(row.issued).toISOString().slice(0,10),indexSha256:createHash("sha256").update(html).digest("hex"),summarySha256:createHash("sha256").update(row.summary).digest("hex"),publicationAuthorized:false};
+}
+
 export async function probe({fetcher=fetch,now=Date.now(),extract=extractPdfText,sleep,scan=null}={}){
- const access={sourceId:source.id,host:HOST,automatedCollectionEnabled:true,automationStatus:"documented_research_only",allowedPaths:["/"],allowedContentTypes:["text/html"]};
+ const access={sourceId:source.id,host:HOST,automatedCollectionEnabled:true,automationStatus:"documented_research_only",allowedPaths:["/","/advertisements.html"],allowedContentTypes:["text/html"]};
  const html=await fetchOfficialSource({source,url:source.url,fetcher,policyOverride:access,maxBytes:2*1024*1024,sleep});
  const links=discoverAdvertisements(new TextDecoder("utf-8",{fatal:true}).decode(html.bytes),now),results=[];
+ const indexResponse=await fetchOfficialSource({source,url:ORIGIN+"/advertisements.html",fetcher,policyOverride:access,maxBytes:2*1024*1024,sleep});
+ const indexText=new TextDecoder("utf-8",{fatal:true}).decode(indexResponse.bytes);
  let scanAttempted=false;
  for(const url of links){
   try{
@@ -62,12 +96,13 @@ export async function probe({fetcher=fetch,now=Date.now(),extract=extractPdfText
    const bytes=Buffer.from(r.bytes),raw=extract(bytes,{ocr:false});
    const diagnostic={textChars:raw.trim().length,firstPageChars:raw.split("\f")[0].trim().length,headerDetected:/MEGHALAYA\s+PUBLIC\s+SERVICE\s+COMMISSION/i.test(raw),applicationDetected:/Applications\s+are\s+invited/i.test(raw),documentSha256:createHash("sha256").update(bytes).digest("hex")};
    let evidence;try{evidence=deadlineEvidence(raw,now);}catch(error){
-    if(error.message==="pdf_text_missing"&&scan&&!scanAttempted){scanAttempted=true;try{const scanText=scan(bytes),candidate=deadlineEvidence(scanText,now);results.push({url,state:"scan_research_candidate",scanEvidence:candidate,diagnostic,publicationAuthorized:false});continue;}catch(scanError){diagnostic.scanError=String(scanError.message).slice(0,100);}}
+    if(error.message==="pdf_text_missing"&&scan&&!scanAttempted){scanAttempted=true;try{const scanText=scan(bytes),candidate=deadlineEvidence(scanText,now),indexEvidence=corroborateIndex(indexText,{url,reference:candidate.reference,now});results.push({url,state:"corroborated_scan_candidate",scanEvidence:candidate,indexEvidence,diagnostic,publicationAuthorized:false});continue;}catch(scanError){diagnostic.scanError=String(scanError.message).slice(0,100);}}
     results.push({url,state:"blocked",errorCode:String(error.message).slice(0,100),diagnostic,publicationAuthorized:false});continue;
    }
-   results.push({url,...evidence,diagnostic,sha256:createHash("sha256").update(bytes).digest("hex")});
+   const indexEvidence=corroborateIndex(indexText,{url,reference:evidence.reference,now});
+   results.push({url,...evidence,indexEvidence,diagnostic,sha256:createHash("sha256").update(bytes).digest("hex")});
   }catch(e){results.push({url,state:"blocked",errorCode:String(e.message).slice(0,100),publicationAuthorized:false});}
  }
  return {researchOnly:true,discovered:links.length,results};
 }
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){try{const r=await probe({scan:process.env.GLOBALGOV_MPSC_SCAN_RESEARCH==="true"?scanFirstPage:null});console.log(JSON.stringify(r));if(!r.results.some(x=>x.candidateCurrent))process.exitCode=1;}catch(e){console.log(JSON.stringify({researchOnly:true,state:"blocked",errorCode:String(e.message).slice(0,100)}));process.exitCode=1;}}
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){try{const r=await probe({scan:process.env.GLOBALGOV_MPSC_SCAN_RESEARCH==="true"?scanFirstPage:null});console.log(JSON.stringify(r));if(!r.results.some(x=>x.candidateCurrent||x.state==="corroborated_scan_candidate"&&x.scanEvidence?.candidateCurrent))process.exitCode=1;}catch(e){console.log(JSON.stringify({researchOnly:true,state:"blocked",errorCode:String(e.message).slice(0,100)}));process.exitCode=1;}}
