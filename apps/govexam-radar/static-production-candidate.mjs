@@ -7,7 +7,7 @@ export const PRODUCTION_ORIGIN="https://globalgov-static.pages.dev";
 export async function verifyProductionCandidate(root){
  const manifest=JSON.parse(await readFile(join(root,"manifest.json"),"utf8"));
  assert.equal(manifest.indexable,true);assert.ok(manifest.jobs>0&&manifest.jobs<=10000);
- assert.ok(manifest.sources.every(s=>["uk-dfe-teaching-vacancies","india-isro-opportunities"].includes(s)));
+ assert.ok(manifest.sources.every(s=>["uk-dfe-teaching-vacancies","india-isro-opportunities","us-nyc-dcas-open-jobs"].includes(s)));
  assert.ok(manifest.validUntil>Date.now(),"candidate expired");
  const base=join(root,"public"),assets=new Map();
  async function walk(dir,prefix=""){

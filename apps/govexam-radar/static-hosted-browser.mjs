@@ -10,7 +10,7 @@ try{
  await page.getByRole("button",{name:"Search",exact:true}).click();
  await page.locator("#results article a").first().waitFor({timeout:60000});
  await page.locator("#results article a").first().click();
- await page.getByRole("link",{name:"Read the official recruitment notice / apply"}).waitFor({timeout:30000});
+ await page.getByRole("link",{name:/Read the official recruitment notice \/ apply|View official recruitment record/}).waitFor({timeout:30000});
  assert.match(await page.locator("#observed").textContent(),/Last observed:/);
  assert.ok(requests.every(x=>new URL(x).origin===origin&&!new URL(x).pathname.startsWith("/api/")));
  const direct=page.url();await context.close();

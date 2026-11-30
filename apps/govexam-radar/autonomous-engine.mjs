@@ -13,7 +13,7 @@ export function planCollection({sources,history={},now=Date.now(),reservedFetche
   if(s.automatedCollectionEnabled!==true||s.reuseApproved!==true||s.adapterVerified!==true){deferred.push({id:s.id,reason:"policy_or_adapter_pending"});continue;}
   const h=Object.hasOwn(history,s.id)?history[s.id]:null;
   if(h&&(!int(h.lastAttempt,1,now)||!int(h.failures,0,100)||!["ok","error","restricted"].includes(h.state)))throw Error("invalid_source_history");
-  const delay=h?.state==="restricted"?7*D:Math.min(7*D,s.intervalMs*2**Math.min(h?.failures||0,5));
+  const delay=h?.state==="restricted"?7*D:Math.min(7*D,Math.max(s.intervalMs*2**Math.min(h?.failures||0,5),Number.isSafeInteger(h?.minimumDelayMs)?h.minimumDelayMs:0));
   const next=h?h.lastAttempt+delay:0;
   if(next>now){deferred.push({id:s.id,reason:"not_due",next});continue;}
   due.push({...s,next});
