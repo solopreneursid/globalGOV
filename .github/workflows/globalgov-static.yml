@@ -2,7 +2,6 @@ name: globalGOV static zero-cost profile
 on:
   push:
     branches: [main, infra/zero-cost-static-publisher]
-    paths: ['apps/govexam-radar/static-*','apps/govexam-radar/authority-registry.mjs','apps/govexam-radar/recruitment-link-parser.mjs','apps/govexam-radar/autonomous-*','apps/govexam-radar/regional-sources.mjs','apps/govexam-radar/zero-cost-*','.github/workflows/globalgov-static.yml']
   pull_request:
     paths: ['apps/govexam-radar/static-*','apps/govexam-radar/authority-registry.mjs','apps/govexam-radar/recruitment-link-parser.mjs','apps/govexam-radar/autonomous-*','apps/govexam-radar/regional-sources.mjs','apps/govexam-radar/zero-cost-*','.github/workflows/globalgov-static.yml']
   workflow_dispatch:
@@ -28,7 +27,7 @@ jobs:
         with:
           node-version: '26'
       - name: Test compiler, quota ledger, snapshot and failure boundaries
-        run: node --test apps/govexam-radar/static-publisher.test.mjs apps/govexam-radar/autonomous-engine.test.mjs apps/govexam-radar/autonomous-runner.test.mjs apps/govexam-radar/autonomous-acquisition.test.mjs
+        run: node --test apps/govexam-radar/static-publisher.test.mjs apps/govexam-radar/autonomous-engine.test.mjs apps/govexam-radar/autonomous-runner.test.mjs apps/govexam-radar/autonomous-acquisition.test.mjs apps/govexam-radar/global-coverage-plan.test.mjs
       - name: Generate synthetic production-scale snapshot (no real private data)
         run: |
           node --input-type=module <<'NODE'
