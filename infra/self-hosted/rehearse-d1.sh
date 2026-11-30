@@ -4,9 +4,9 @@ set -Eeuo pipefail
 umask 077
 set +x
 die(){ printf '%s\n' "$1" >&2; exit 1; }
-[[ $# == 4 ]] || die "Usage: bash infra/self-hosted/rehearse-d1.sh PRIMARY.sql UK.sql NEW_OUTPUT_DIRECTORY NEW_KEY_FILE"
+[[ $# == 4 || $# == 5 ]] || die "Usage: bash infra/self-hosted/rehearse-d1.sh PRIMARY.sql UK.sql NEW_OUTPUT_DIRECTORY NEW_KEY_FILE [ACQUISITION.json]"
 [[ $(id -u) != 0 ]] || die "Run as your ordinary Linux user, not root."
-for cmd in docker openssl realpath stat mktemp jq git; do command -v "$cmd" >/dev/null || die "Required command missing: $cmd"; done
+for cmd in docker openssl realpath stat mktemp jq git sha256sum; do command -v "$cmd" >/dev/null || die "Required command missing: $cmd"; done
 repo=$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)
 [[ -z ${DOCKER_CONTEXT:-} ]] || die "Unset DOCKER_CONTEXT; use local Docker."
 [[ -z ${DOCKER_HOST:-} || ${DOCKER_HOST} == unix:///* ]] || die "Remote Docker is not permitted."
@@ -18,6 +18,14 @@ for f in "$1" "$2"; do
  [[ $(stat -c %s "$f") -le 67108864 ]] || die "Input exceeds 64 MiB rehearsal limit."
 done
 primary=$(realpath "$1"); uk=$(realpath "$2")
+manifest=""
+if [[ $# == 5 ]]; then
+ [[ -f $5 && ! -L $5 && $(stat -c %u "$5") == "$(id -u)" ]] || die "Private acquisition manifest required."
+ mode=$(stat -c %a "$5"); (( (8#$mode & 077) == 0 )) || die "Acquisition manifest must be private."
+ [[ $(stat -c %s "$5") -le 32768 ]] || die "Acquisition manifest exceeds size limit."
+ manifest=$(realpath "$5")
+ [[ $manifest != "$repo" && $manifest != "$repo/"* ]] || die "Manifest must remain outside the repository."
+fi
 [[ $primary != "$uk" ]] || die "Separate primary and UK exports required."
 out=$(realpath -m "$3"); key=$(realpath -m "$4")
 for path in "$primary" "$uk" "$out" "$key"; do
@@ -58,6 +66,18 @@ export GLOBALGOV_BACKUP_KEY_HEX=$(cat "$key")
 dc=(docker compose --env-file /dev/null -f "$repo/infra/self-hosted/rehearsal.compose.yaml" -p "$project")
 cp -- "$primary" "$scratch/primary.sql"; cp -- "$uk" "$scratch/uk.sql"
 chmod 600 "$scratch/"*.sql
+stage=acquisition-verification
+if [[ -n $manifest ]]; then
+ cp -- "$manifest" "$scratch/acquisition.json"
+ chmod 600 "$scratch/acquisition.json"
+ psha=$(sha256sum "$scratch/primary.sql" | cut -d' ' -f1)
+ usha=$(sha256sum "$scratch/uk.sql" | cut -d' ' -f1)
+ jq -e --arg p "$psha" --arg u "$usha" --argjson pb "$(stat -c %s "$scratch/primary.sql")" --argjson ub "$(stat -c %s "$scratch/uk.sql")" '
+ .state=="acquired" and (.entries|length)==2 and
+ (.entries[0] | .profile=="primary" and .databaseId=="b1f499a6-283b-47e8-8cd7-ef2b5f7245bc" and .databaseName=="hqventures-govradar-community" and .sha256==$p and .bytes==$pb and .provenance=="cloudflare_api_identity_verified") and
+ (.entries[1] | .profile=="uk" and .databaseId=="c5e0b548-528c-4698-a172-a527abf68e27" and .databaseName=="govradar-uk-candidate-preview" and .sha256==$u and .bytes==$ub and .provenance=="cloudflare_api_identity_verified")
+ ' "$scratch/acquisition.json" >/dev/null || die "Acquisition identity or checksum mismatch."
+fi
 run(){ "${dc[@]}" run --rm --no-deps -T --user "$(id -u):$(id -g)" -v "$scratch:/rehearsal" -e GLOBALGOV_BACKUP_KEY_HEX migrate "$@" 2>"$scratch/private-error.log"; }
 stage=build
 "${dc[@]}" build migrate >"$scratch/build.log" 2>&1
@@ -84,6 +104,12 @@ done
 stage=isolation
 "${dc[@]}" exec -T postgres psql -U rehearsal_admin -d globalgov_rehearsal -v ON_ERROR_STOP=1 -Atc "SELECT NOT has_schema_privilege('rehearsal_app','uk_archive','USAGE') AND has_schema_privilege('rehearsal_backup','uk_archive','USAGE')" 2>"$scratch/private-error.log" | grep -qx t
 stage=report
-jq -n --slurpfile p "$scratch/primary-apply.json" --slurpfile u "$scratch/uk-apply.json" --slurpfile pe "$scratch/primary-verify.json" --slurpfile ue "$scratch/uk-verify.json" '{state:"verified",inputProvenance:"owner_supplied_not_attested",publicationAuthorized:false,cutoverAuthorized:false,ukArchiveIsolated:true,primary:{tables:$p[0].tableCount,rows:$p[0].totalRows,counts:$p[0].counts,checksums:$p[0].checksums,exportSha256:$pe[0].sqlSha256,encryptedSha256:$pe[0].encryptedSha256},uk:{tables:$u[0].tableCount,rows:$u[0].totalRows,counts:$u[0].counts,checksums:$u[0].checksums,exportSha256:$ue[0].sqlSha256,encryptedSha256:$ue[0].encryptedSha256}}' >"$out/verification.json"
+provenance="owner_supplied_not_attested"
+if [[ -n $manifest ]]; then
+ jq -e -s '.[0].entries[0].sha256==.[1].sqlSha256 and .[0].entries[1].sha256==.[2].sqlSha256' "$scratch/acquisition.json" "$scratch/primary-verify.json" "$scratch/uk-verify.json" >/dev/null
+ provenance="local_cloudflare_acquisition_metadata_matched_not_attested"
+ cp -- "$scratch/acquisition.json" "$out/acquisition.json"
+fi
+jq -n --arg provenance "$provenance" --slurpfile p "$scratch/primary-apply.json" --slurpfile u "$scratch/uk-apply.json" --slurpfile pe "$scratch/primary-verify.json" --slurpfile ue "$scratch/uk-verify.json" '{state:"verified",inputProvenance:$provenance,publicationAuthorized:false,cutoverAuthorized:false,ukArchiveIsolated:true,primary:{tables:$p[0].tableCount,rows:$p[0].totalRows,identitySequences:$p[0].identitySequences,counts:$p[0].counts,checksums:$p[0].checksums,exportSha256:$pe[0].sqlSha256,encryptedSha256:$pe[0].encryptedSha256},uk:{tables:$u[0].tableCount,rows:$u[0].totalRows,counts:$u[0].counts,checksums:$u[0].checksums,exportSha256:$ue[0].sqlSha256,encryptedSha256:$ue[0].encryptedSha256}}' >"$out/verification.json"
 # Keep the private checksums and counts local. Print only the status and aggregate totals.
 jq '{state,primaryTables:.primary.tables,primaryRows:.primary.rows,ukTables:.uk.tables,ukRows:.uk.rows,ukArchiveIsolated,cutoverAuthorized}' "$out/verification.json"

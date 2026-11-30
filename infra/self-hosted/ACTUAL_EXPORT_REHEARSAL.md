@@ -42,3 +42,13 @@ bash infra/self-hosted/rehearse-d1.sh "$HOME/globalgov-private/acquired/primary.
 ```
 
 The acquisition directory must not already exist. If the API returns a different signed-download host, use the authenticated Wrangler procedure above; the helper intentionally fails closed rather than accepting arbitrary destinations. Direct acquisition is fixture-tested; the actual export is not executed by CI. Keep acquisition.json private with the encrypted evidence. Compare its two SHA-256 values with verification.json before accepting the result.
+
+## Single-command local workflow
+
+Run on a trusted local Linux computer with Node.js 26+, Docker Compose, jq, Git and openssl:
+
+```bash
+bash infra/self-hosted/acquire-and-rehearse.sh --confirm-quiet-window
+```
+
+The command checks local Docker availability, asks for confirmation of the quiet period and requests a scoped Cloudflare token privately in the terminal. It automatically acquires both exports, verifies their source identifiers, sizes and checksums against the copied SQL and restored SQL, preserves historical identity sequence values and generates a private verification report. The acquisition manifest is local evidence rather than a cryptographic Cloudflare attestation. No permanent server or public port is started. Original SQL stays in a private directory; retain or remove it under your own backup policy. The direct export helper has mock API tests only; if it rejects the signed URL host, use the Wrangler procedure above.
