@@ -1,0 +1,20 @@
+name: globalGOV Germany NRW native source
+on:
+  pull_request:
+    paths:
+      - 'apps/govexam-radar/nrw-feed*.mjs'
+      - '.github/workflows/globalgov-nrw.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      - run: node --test apps/govexam-radar/nrw-feed.test.mjs
+      - name: Fetch actual official public state recruitment dataset
+        run: node apps/govexam-radar/nrw-feed.mjs

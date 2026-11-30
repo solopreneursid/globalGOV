@@ -1,0 +1,7 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {parseNrwSnapshot,probeNrw} from "./nrw-feed.mjs";
+const now=Date.parse("2026-11-30T00:00:00Z");
+const row={uuid:"01a95657-34ec-4211-8749-01dde9be09a3",titel_der_stelle:"Synthetic public role",ausschreibende_behoerde:"Synthetic authority",ort:"Münster",erscheinungsdatum:"2026-11-20",bewerbungsfrist:"2026-12-20"};
+test("complete current German open-data records normalize to portable metadata",()=>{const r=parseNrwSnapshot({results_count:1,results:[row]},now);assert.equal(r.rows.length,1);assert.equal(r.rows[0].jurisdictionCode,"DE-NW");assert.equal(r.rows[0].visibilityUntil,"2026-12-19T00:00:00.000Z");assert.equal(r.rows[0].closingDate,"2026-12-20");assert.throws(()=>parseNrwSnapshot({results_count:2,results:[row]},now),/incomplete/);assert.throws(()=>parseNrwSnapshot({results_count:2,results:[row,row]},now),/duplicate/);assert.equal(parseNrwSnapshot({results_count:1,results:[{...row,bewerbungsfrist:"2026-11-30"}]},now).rows.length,0);assert.equal(parseNrwSnapshot({results_count:1,results:[{...row,bewerbungsfrist:"2026-02-31"}]},now).rows.length,0);});
+test("robots restrictions prevent API collection",async()=>{let calls=0;await assert.rejects(probeNrw({fetcher:async()=>{calls++;return new Response("User-agent: *\nDisallow: /",{headers:{"content-type":"text/plain"}})},sleep:async()=>{}}),/robots_disallow/);assert.equal(calls,1);});
