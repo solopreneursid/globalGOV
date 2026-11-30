@@ -17,7 +17,7 @@ export function parseNrwSearch(payload,{today}={}){
   if(!ref||seen.has(ref))throw Error("nrw_reference_invalid_or_duplicate");seen.add(ref);
   const title=text(r.titel_der_stelle,220),employer=text(r.ausschreibende_behoerde,220),region=text(r.ort,160),publishedDate=date(r.erscheinungsdatum),closingDate=date(r.bewerbungsfrist);
   if(!title||!employer||!region||!publishedDate||!closingDate||publishedDate>today||closingDate<=today||closingDate<publishedDate){rejected++;continue;}
-  rows.push({sourceId:source.id,sourceRef:ref,title,employer,region,country:"Germany",jurisdictionId:"DE-NW",publishedDate,closingDate,sourcePage:ROOT+"/v1.0/opennrw/stellenausschreibungen/"+ref});
+  rows.push({sourceId:source.id,sourceRef:ref,title,employer,region,country:"Germany",jurisdictionId:"DE-NW",publishedDate,closingDate,sourcePage:ROOT+"/v1.0/opennrw/stellenausschreibungen/"+ref+"/"});
  }
  return {rows,rejected,received:payload.results.length,publicationAuthorized:false};
 }

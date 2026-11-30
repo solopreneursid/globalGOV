@@ -7,7 +7,7 @@ export const PUBLICATION_SOURCES=Object.freeze({
  [ISRO]:Object.freeze({country:"India",prefix:"india",host:"www.isro.gov.in",path:/^\/[A-Za-z0-9_/-]+\.html$/i,query:"none"}),
  [NYC]:Object.freeze({country:"United States",prefix:"us",host:"data.cityofnewyork.us",path:/^\/resource\/kpav-sd4t\.json$/,query:"nyc_external"})
 });
-export const PREVIEW_ONLY_SOURCES=Object.freeze({[NRW]:Object.freeze({country:"Germany",prefix:"de",host:"api.karriere.nrw",path:/^\/v1\.0\/opennrw\/stellenausschreibungen\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/,query:"none"})});
+export const PREVIEW_ONLY_SOURCES=Object.freeze({[NRW]:Object.freeze({country:"Germany",prefix:"de",host:"api.karriere.nrw",path:/^\/v1\.0\/opennrw\/stellenausschreibungen\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\/$/,query:"none"})});
 export const COUNTRY=Object.freeze(Object.fromEntries(Object.entries({...PUBLICATION_SOURCES,...PREVIEW_ONLY_SOURCES}).map(([id,s])=>[id,s.country])));
 export const PREFIX=Object.freeze(Object.fromEntries(Object.entries({...PUBLICATION_SOURCES,...PREVIEW_ONLY_SOURCES}).map(([id,s])=>[id,s.prefix])));
 export function officialUrl(raw,source,{preview=false}={}){

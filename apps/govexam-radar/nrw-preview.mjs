@@ -15,7 +15,7 @@ export function berlinDayStart(day){
  if(berlinDay(lo)!==day)throw Error("nrw_timezone_invalid");return new Date(lo).toISOString();
 }
 export function toNrwPreviewRow(row,now){
- if(!Number.isSafeInteger(now)||row?.sourceId!==ID||row.jurisdictionId!=="DE-NW"||!UUID.test(row.sourceRef)||row.sourcePage!=="https://"+HOST+PATH+row.sourceRef||!date.test(row.publishedDate)||row.publishedDate>berlinDay(now))throw Error("nrw_preview_identity");
+ if(!Number.isSafeInteger(now)||row?.sourceId!==ID||row.jurisdictionId!=="DE-NW"||!UUID.test(row.sourceRef)||row.sourcePage!=="https://"+HOST+PATH+row.sourceRef+"/"||!date.test(row.publishedDate)||row.publishedDate>berlinDay(now))throw Error("nrw_preview_identity");
  const closing=berlinDayStart(row.closingDate);
  if(Date.parse(closing)<=now||row.closingDate<row.publishedDate)throw Error("nrw_preview_expired");
  const clean=(s,n)=>typeof s==="string"&&s.trim()&&s.length<=n&&!/[<>\u0000-\u001f\u007f]/.test(s);
@@ -24,7 +24,7 @@ export function toNrwPreviewRow(row,now){
 }
 export async function verifyNrwDetail(row,{fetcher=fetch,sleep}={}){
  const source={id:ID,url:row.sourcePage},policy={sourceId:ID,host:HOST,automatedCollectionEnabled:true,automationStatus:"documented_open_data_research",allowedPaths:[PATH],allowedContentTypes:["application/json"]};
- if(!UUID.test(row.sourceRef)||row.sourcePage!=="https://"+HOST+PATH+row.sourceRef)throw Error("nrw_detail_identity");
+ if(!UUID.test(row.sourceRef)||row.sourcePage!=="https://"+HOST+PATH+row.sourceRef+"/")throw Error("nrw_detail_identity");
  const r=await fetchOfficialSource({source,policyOverride:policy,fetcher,sleep,maxBytes:2*1024*1024});
  const data=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(r.bytes));
  // Exact identity and date must agree; no contact data copied.

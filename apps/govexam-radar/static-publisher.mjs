@@ -29,7 +29,7 @@ export function compileCatalogue({rows,generatedAt,sourceHealthy,origin=null,ind
   if(!title||!employer||!url||!Number.isSafeInteger(seen)||seen>now+60000||seen<now-14*DAY||!Number.isFinite(close)||close<=now)throw Error("invalid_or_stale_public_row");
   const identity=r.source_id!==SOURCE?clean(r.source_ref,300):url.replace(/\/$/,"");
   if(!identity||r.source_id===NYC&&new URL(url).searchParams.get("job_id")!==identity)throw Error("source_reference_required");
-  if(r.source_id==="de-nrw-public-jobs"&&(!url.endsWith("/"+identity)||!/^20\d{2}-\d{2}-\d{2}$/.test(r.closing_date||"")))throw Error("nrw_reference_or_date_required");
+  if(r.source_id==="de-nrw-public-jobs"&&(!url.endsWith("/"+identity+"/")||!/^20\d{2}-\d{2}-\d{2}$/.test(r.closing_date||"")))throw Error("nrw_reference_or_date_required");
   const id=hash(r.source_id+"|"+identity).slice(0,32);
   if(ids.has(id))throw Error("duplicate_public_row");ids.add(id);
   jobs.push({id,title,employer,region:COUNTRY[r.source_id]+" · "+region,source:r.source_id,country:COUNTRY[r.source_id],stream:["Technical","Non-technical","Unclassified"].includes(r.stream)?r.stream:"Unclassified",url,closingAt:r.closing_at,closingDate:r.closing_date||null,seen,until:Math.min(close,validUntil)});
