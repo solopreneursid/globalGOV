@@ -14,7 +14,7 @@ export function parseFrenchDataset(payload){
   if(!match||typeof r.id!=="string"||!/^[0-9a-f-]{36}$/i.test(r.id)||String(r.format).toLowerCase()!=="csv")return [];
   const iso=match[1].replace(/^(\d{4})(\d{2})(\d{2})$/,"$1-$2-$3"),date=Date.parse(iso+"T00:00:00Z");
   if(!Number.isFinite(date)||new Date(date).toISOString().slice(0,10)!==iso)return [];
-  return [{id:r.id,dated:iso,bytes:Number.isSafeInteger(r.filesize)&&r.filesize>0?r.filesize:null}];
+  return [{id:r.id,dated:iso,bytes:Number.isSafeInteger(r.filesize)&&r.filesize>0?r.filesize:null,downloadUrl:typeof r.url==="string"&&r.url.length<2000?r.url:null}];
  }).sort((a,b)=>b.dated.localeCompare(a.dated)||a.id.localeCompare(b.id));
  if(!resources.length)throw Error("fr_dataset_no_matching_resources");
  return {sourceId:source.id,license:"lov2",latest:resources[0],resourceCount:resources.length,publicationAuthorized:false};

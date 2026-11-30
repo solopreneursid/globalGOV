@@ -154,7 +154,7 @@ export function parseRobotsRules(text, userAgent = "globalGOV", requestPath = "/
   if (typeof text !== "string" || new TextEncoder().encode(text).byteLength > ROBOTS_MAX_BYTES) {
     throw new Error("robots_document_invalid");
   }
-  const groups = []; let ruleCount=0, wildcardWork=0;
+  const groups = []; let ruleCount=0;
   let group = null;
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.replace(/#.*$/, "").trim();
@@ -182,7 +182,6 @@ export function parseRobotsRules(text, userAgent = "globalGOV", requestPath = "/
           throw new Error("robots_rule_syntax_unconfirmed");
         }
         if(++ruleCount>10000)throw Error("robots_rule_count_budget");
-        if(value.includes("*")){wildcardWork+=value.length*4097;if(wildcardWork>20000000)throw Error("robots_wildcard_work_budget");}
         group.rules.push({ allow: key === "allow", path: value, normalized: robotsNormalize(value) });
       }
     }
@@ -197,8 +196,14 @@ export function parseRobotsRules(text, userAgent = "globalGOV", requestPath = "/
   if (typeof requestPath !== "string" || !requestPath.startsWith("/")) throw new Error("robots_request_path_invalid");
   if(requestPath.length>4096)throw Error("robots_request_path_invalid");
   const path = robotsNormalize(requestPath);
-  let best = null;
+  let best = null, wildcardWork=0;
   for (const rule of rules) {
+    const star=rule.normalized.indexOf("*");
+    if(star!==-1){
+      if(!path.startsWith(rule.normalized.slice(0,star)))continue;
+      wildcardWork+=rule.normalized.length*(path.length+1);
+      if(wildcardWork>20000000)throw Error("robots_wildcard_work_budget");
+    }
     if (!robotsMatches(rule.normalized,path)) continue;
     if (!best || rule.normalized.length > best.normalized.length ||
       (rule.normalized.length === best.normalized.length && rule.allow && !best.allow)) best = rule;
