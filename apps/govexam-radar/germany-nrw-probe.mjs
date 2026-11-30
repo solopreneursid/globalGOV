@@ -1,0 +1,30 @@
+// NRW public Open Data search; factual metadata only. Research until native verification.
+import {fetchOfficialSource} from "./source-connectors.mjs";
+import {pathToFileURL} from "node:url";
+import {createHash} from "node:crypto";
+const HOST="api.karriere.nrw",ROOT="https://"+HOST,PATH="/v1.0/opennrw/suche";
+const source={id:"de-nrw-public-jobs",url:ROOT+PATH};
+const policy={sourceId:source.id,host:HOST,automatedCollectionEnabled:true,automationStatus:"documented_open_data_research",allowedPaths:[PATH],allowedContentTypes:["application/json"]};
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const text=(x,n)=>typeof x==="string"&&x.trim()&&x.length<=n&&!/[<>\u0000-\u001f\u007f]/.test(x)?x.trim():null;
+function date(x){if(typeof x!=="string"||!/^20\d{2}-\d{2}-\d{2}$/.test(x))return null;const n=Date.parse(x+"T00:00:00Z");return Number.isFinite(n)&&new Date(n).toISOString().slice(0,10)===x?x:null;}
+export function berlinDay(now){const parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Berlin",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(now);return ["year","month","day"].map(k=>parts.find(p=>p.type===k).value).join("-");}
+export function parseNrwSearch(payload,{today}={}){
+ if(!date(today)||!Number.isSafeInteger(payload?.results_count)||!Array.isArray(payload.results)||payload.results_count!==payload.results.length||payload.results.length>10000)throw Error("nrw_snapshot_schema_or_count");
+ const rows=[],seen=new Set();let rejected=0;
+ for(const r of payload.results){
+  const ref=typeof r?.uuid==="string"&&uuid.test(r.uuid)?r.uuid.toLowerCase():null;
+  if(!ref||seen.has(ref))throw Error("nrw_reference_invalid_or_duplicate");seen.add(ref);
+  const title=text(r.titel_der_stelle,220),employer=text(r.ausschreibende_behoerde,220),region=text(r.ort,160),publishedDate=date(r.erscheinungsdatum),closingDate=date(r.bewerbungsfrist);
+  if(!title||!employer||!region||!publishedDate||!closingDate||publishedDate>today||closingDate<=today||closingDate<publishedDate){rejected++;continue;}
+  rows.push({sourceId:source.id,sourceRef:ref,title,employer,region,country:"Germany",jurisdictionId:"DE-NW",publishedDate,closingDate,sourcePage:ROOT+"/v1.0/opennrw/stellenausschreibungen/"+ref});
+ }
+ return {rows,rejected,received:payload.results.length,publicationAuthorized:false};
+}
+export async function probeNrw({fetcher=fetch,sleep,now=Date.now()}={}){
+ const r=await fetchOfficialSource({source,policyOverride:policy,fetcher,sleep,maxBytes:8*1024*1024});
+ return {...parseNrwSearch(JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(r.bytes)),{today:berlinDay(now)}),sha256:createHash("sha256").update(r.bytes).digest("hex"),bytes:r.bytes.length};
+}
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+ try{const r=await probeNrw();console.log(JSON.stringify({sourceId:source.id,publicationAuthorized:false,received:r.received,accepted:r.rows.length,rejected:r.rejected,sha256:r.sha256,bytes:r.bytes}));if(!r.rows.length)process.exitCode=1;}catch(e){console.log(JSON.stringify({sourceId:source.id,state:"blocked",publicationAuthorized:false,errorCode:String(e.message).slice(0,100)}));process.exitCode=1;}
+}
