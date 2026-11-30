@@ -1,0 +1,20 @@
+name: globalGOV India MPSC source research
+on:
+  pull_request:
+    paths:
+      - 'apps/govexam-radar/india-mpsc-probe*.mjs'
+      - '.github/workflows/globalgov-india-mpsc.yml'
+permissions:
+  contents: read
+jobs:
+  research:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      - run: node --test apps/govexam-radar/india-mpsc-probe.test.mjs
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends poppler-utils
+      - run: node apps/govexam-radar/india-mpsc-probe.mjs
