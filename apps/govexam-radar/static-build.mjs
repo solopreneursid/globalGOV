@@ -1,7 +1,7 @@
 // Build in a private temporary sibling directory and publish a complete local
 // release via rename. No in-place mutation of an existing published directory.
 import {compileCatalogue} from "./static-publisher.mjs";
-import {acquireSnapshot} from "./static-snapshot.mjs";
+import {acquirePublicationSnapshot} from "./static-direct-sources.mjs";
 import {PRODUCTION_ORIGIN,verifyProductionCandidate} from "./static-production-candidate.mjs";
 import {mkdir,mkdtemp,writeFile,rename,rm,lstat,readFile,copyFile,realpath} from "node:fs/promises";
 import {createHash} from "node:crypto";
@@ -49,7 +49,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   const [mode,output,input,...extra]=process.argv.slice(2);
   if(extra.length||!output||!["fixture","d1"].includes(mode)||mode==="fixture"&&!input||mode==="d1"&&input)throw Error("usage: node static-build.mjs fixture OUTPUT INPUT_JSON | d1 OUTPUT");
   // Production indexing requires separate release approval; preview is always noindex.
-  const snapshot=mode==="fixture"?JSON.parse(await readFile(input,"utf8")):await acquireSnapshot({account:process.env.CLOUDFLARE_ACCOUNT_ID,token:process.env.GLOBALGOV_D1_READ_TOKEN});
+  const snapshot=mode==="fixture"?JSON.parse(await readFile(input,"utf8")):await acquirePublicationSnapshot({account:process.env.CLOUDFLARE_ACCOUNT_ID,token:process.env.GLOBALGOV_D1_READ_TOKEN});
   const manifest=await buildRelease({snapshot,output,previous:process.env.GLOBALGOV_PREVIOUS_RELEASE||null});
   console.log(JSON.stringify(manifest));
   if(process.env.GLOBALGOV_BUILD_RELEASE_CANDIDATE==="true"){

@@ -261,3 +261,5 @@ test("healthy Indian publication is independent of a failed UK source",()=>{
 });
 
 test("release assets require revalidation across catalogue generations",()=>{const {files}=compileCatalogue(snapshot);assert.match(files.get("_headers"),/Cache-Control: no-cache, max-age=0, must-revalidate/);assert.doesNotMatch(files.get("_headers"),/max-age=300/);});
+
+test("NYC preview uses exact official evidence links, attribution and date-only wording",()=>{const nyc={...row,source_id:"us-nyc-dcas-open-jobs",source_ref:"1234",source_page:"https://data.cityofnewyork.us/resource/kpav-sd4t.json?job_id=1234&posting_type=External",region:"New York City",closing_at:"2026-12-01T05:00:00.000Z"};const a=compileCatalogue({...snapshot,rows:[row,nyc]});assert.equal(a.manifest.jobs,2);assert.ok(a.manifest.sources.includes(nyc.source_id));assert.ok([...a.files].some(([p,v])=>p.startsWith("job/")&&v.includes("Find this job on NYC Jobs")&&v.includes("date only")));assert.throws(()=>compileCatalogue({...snapshot,rows:[{...nyc,source_ref:"4321"}]}),/reference/);assert.throws(()=>compileCatalogue({...snapshot,rows:[{...nyc,source_page:nyc.source_page+"&extra=1"}]}),/invalid/);});
