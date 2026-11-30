@@ -2,9 +2,9 @@ name: globalGOV static zero-cost profile
 on:
   push:
     branches: [main, infra/zero-cost-static-publisher]
-    paths: ['apps/govexam-radar/static-*','apps/govexam-radar/regional-sources.mjs','apps/govexam-radar/zero-cost-*','.github/workflows/globalgov-static.yml']
+    paths: ['apps/govexam-radar/static-*','apps/govexam-radar/authority-registry.mjs','apps/govexam-radar/autonomous-*','apps/govexam-radar/regional-sources.mjs','apps/govexam-radar/zero-cost-*','.github/workflows/globalgov-static.yml']
   pull_request:
-    paths: ['apps/govexam-radar/static-*','apps/govexam-radar/regional-sources.mjs','apps/govexam-radar/zero-cost-*','.github/workflows/globalgov-static.yml']
+    paths: ['apps/govexam-radar/static-*','apps/govexam-radar/authority-registry.mjs','apps/govexam-radar/autonomous-*','apps/govexam-radar/regional-sources.mjs','apps/govexam-radar/zero-cost-*','.github/workflows/globalgov-static.yml']
   workflow_dispatch:
   schedule:
     - cron: '47 * * * *'

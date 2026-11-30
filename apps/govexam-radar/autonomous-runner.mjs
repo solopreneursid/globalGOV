@@ -9,7 +9,7 @@ const H=3600000,SLOT=3*H,LEDGER="globalgov-autonomous-budget";
 const MAX_FETCH=ENGINE_LIMITS.fetchesPerDay/8,MAX_BYTES=ENGINE_LIMITS.bytesPerDay/8;
 const safeCode=e=>String(e?.message||e||"collection_failed").replace(/[^a-zA-Z0-9_]/g,"_").slice(0,100);
 const configs=[{id:DFE_SOURCE.id,url:DFE_SOURCE.api,run:async(db,transport,now)=>ingestDfE(db,async url=>{const source={id:DFE_SOURCE.id,url:DFE_SOURCE.api};const r=await fetchOfficialSource({source,url:String(url),policyOverride:sourceAutomationPolicy(source),fetcher:transport,maxBytes:2*1024*1024,minIntervalMs:5000});return new Response(r.bytes,{status:r.status,headers:{"content-type":r.contentType}});},now,{origin:"scheduled"}),priority:5},{id:ISRO_SOURCE.id,url:ISRO_SOURCE.url,run:ingestIsro,priority:10}];
-export function approvedCollectors(){return configs.map(s=>{const policy=sourceAutomationPolicy(s);return {...s,intervalMs:SLOT,fetchBudget:2,byteBudget:2*1024*1024,automatedCollectionEnabled:policy.automatedCollectionEnabled,reuseApproved:policy.commercialReuseApproved,adapterVerified:true};});}
+export function approvedCollectors(){return configs.map(s=>{const policy=sourceAutomationPolicy(s);return {...s,intervalMs:SLOT-15*60000,fetchBudget:2,byteBudget:2*1024*1024,automatedCollectionEnabled:policy.automatedCollectionEnabled,reuseApproved:policy.commercialReuseApproved,adapterVerified:true};});}
 export function slotFor(now){if(!Number.isSafeInteger(now)||now<=0)throw Error("invalid_clock");return Math.floor(now/SLOT)*SLOT;}
 export async function claimSlot(db,now){
  const slot=slotFor(now);
@@ -41,7 +41,7 @@ export function budgetTransport(fetcher,budget){
   if(!r.body)return r;
   const reader=r.body.getReader(),chunks=[];let size=0;
   try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;counters.bytes+=value.byteLength;if(counters.bytes>budget.byteBudget){await reader.cancel();throw Error("source_byte_budget");}chunks.push(value);}}finally{reader.releaseLock();}
-  return new Response(Buffer.concat(chunks,size),{status:r.status,statusText:r.statusText,headers:r.headers});
+  return new Response([204,205,304].includes(r.status)?null:Buffer.concat(chunks,size),{status:r.status,statusText:r.statusText,headers:r.headers});
  }};
 }
 export async function runAutonomousSlot({db,now=Date.now(),fetcher=fetch,sources=approvedCollectors()}={}){

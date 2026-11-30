@@ -8,3 +8,16 @@ function fixture(){const sql=new DatabaseSync(":memory:");sql.exec(readFileSync(
 test("durable slot claim is exclusive across workers, retries and clock windows",async()=>{const {sql,db}=fixture();try{const claims=await Promise.all(Array.from({length:10},()=>claimSlot(db,now)));assert.equal(claims.filter(Boolean).length,1);assert.equal(await claimSlot(db,now+16*60000),null);assert.ok(await claimSlot(db,now+3*H));assert.equal(sql.prepare("SELECT COUNT(*) n FROM source_ingest_runs").get().n,2);}finally{sql.close();}});
 test("runner executes independent sources, isolates failure and prevents repeat spend",async()=>{const {sql,db}=fixture();try{const calls=[];const sources=["india","uk"].map(id=>({id,intervalMs:3*H,fetchBudget:2,byteBudget:2048,priority:5,automatedCollectionEnabled:true,reuseApproved:true,adapterVerified:true,async run(db,fetcher){calls.push(id);await fetcher("https://example.test/");return id==="india"?{state:"error",errorCode:"source_http_503"}:{state:"ok",accepted:3};}}));const r=await runAutonomousSlot({db,now,sources,fetcher:async()=>new Response("ok")});assert.equal(r.state,"error");assert.deepEqual(calls,["india","uk"]);assert.equal(r.outcomes[1].accepted,3);assert.equal((await runAutonomousSlot({db,now,sources})).state,"not_due_or_claimed");assert.equal(calls.length,2);}finally{sql.close();}});
 test("transport rejects oversized payload and additional requests",async()=>{const t=budgetTransport(async()=>new Response("123456"),{fetchBudget:1,byteBudget:4});await assert.rejects(t.fetch("https://example.test"),/byte_budget/);await assert.rejects(t.fetch("https://example.test"),/transport_budget/);assert.equal(t.counters.fetches,1);assert.equal(approvedCollectors().length,2);assert.ok(approvedCollectors().every(s=>s.reuseApproved&&s.automatedCollectionEnabled));});
+
+test("owned registry has explicit national and subnational coverage and no fabricated ingestion",async()=>{
+ const {authorityRegistry,jurisdictionCoverage,groupVerifiedDuplicates}=await import("./authority-registry.mjs");
+ const rows=authorityRegistry(),j=jurisdictionCoverage(rows);
+ assert.ok(rows.length>=59);assert.ok(j.some(x=>x.code==="IN-ML"));assert.ok(j.some(x=>x.code==="CA-ON"));assert.ok(j.some(x=>x.code==="US-NY-NYC"));assert.ok(rows.every(x=>x.coverage==="official_portal_directory"));
+ const a={id:"1",sourceId:"india-isro-opportunities",reference:"AD-1:02",issuerReferenceVerified:true,evidenceSha256:"a".repeat(64),observedAt:now};
+ const b={...a,id:"2",sourceId:"isro-india-careers",observedAt:now-1000};
+ const unrelated={...a,id:"3",sourceId:"uk-dfe-teaching-vacancies"};
+ const r=groupVerifiedDuplicates([a,b,unrelated]);
+ assert.equal(r.retained.length,2);assert.equal(r.duplicates.length,1);
+ assert.equal(groupVerifiedDuplicates([a,{...b,evidenceSha256:"b".repeat(64)}]).quarantined.length,2);
+ assert.equal(groupVerifiedDuplicates([{...a,issuerReferenceVerified:false},{...b,issuerReferenceVerified:false}]).retained.length,2);
+});

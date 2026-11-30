@@ -11,3 +11,7 @@ Next: wire planner into durable scheduler, measure actual requests/bytes and DB 
 ## Durable runner
 
 Added an opt-in portable one-shot Node/PostgreSQL runner. Existing SQL ingest audit table provides one atomic claim per three-hour slot, including crash reservations. Uses approved DfE and ISRO collectors; source failures are isolated; raw transport has a fixed per-slot fetch/byte allocation. This is a separate runner candidate, not installed alongside the existing scheduler. Never run both against the same database. Download cap is enforced after each chunk (one chunk may overshoot); provider DB row billing and legacy usage still need separate budgets. No real new source approval, no production activation. Run only after exclusive scheduler cutover and acceptance with GLOBALGOV_AUTONOMOUS_RUNNER=true node autonomous-runner.mjs. 
+
+## Owned authority registry
+
+Extracted the duplicated national directory into a single owned registry shared by the Worker and static UI. Added Meghalaya PSC as directory-only, explicit country codes and jurisdiction groups, including state, province, territory and municipal levels. The directory is not global completeness or collection approval. Added deterministic duplicate grouping for explicit issuer aliases and exact issuing references; conflicting evidence quarantines rather than overwrites. It is not yet wired to the active catalogue (current adapters do not emit verified cross-source reference assertions). 
