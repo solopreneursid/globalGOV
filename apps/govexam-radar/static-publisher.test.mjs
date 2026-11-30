@@ -248,3 +248,14 @@ test("scheduled refresh requires a tested exact revision and verifies live snaps
 });
 
 test("full product scope is retained, not replaced by a vacancy index",async()=>{const {files}=compileCatalogue(snapshot);const {productDirectory}=await import("./static-product-ui.mjs");const home=files.get("index.html");for(const id of ["radar","alerts","feeds","saved","community","guide"])assert.match(home,new RegExp('id="'+id+'"'));for(const name of ["UPSC","Staff Selection Commission","Jharkhand Public Service Commission"])assert.ok(home.includes(name));assert.ok(productDirectory().length>=58);assert.match(home,/Community posting is paused/);assert.match(home,/No verified examination-event feed/);assert.doesNotThrow(()=>new Function(files.get("product.js")));assert.doesNotMatch(files.get("product.js"),/\/api\//);});
+
+test("healthy Indian publication is independent of a failed UK source",()=>{
+ const db=dbFixture(),source="india-isro-opportunities";
+ try{const add=db.prepare("INSERT INTO source_ingest_runs VALUES(?,?,?,?,?,?,?)");for(const t of [now-hour,now-4*hour])add.run(source+t,source,t,t+100,"ok",'{"origin":"scheduled","snapshot":"complete"}',null);
+ const india={...row,source_id:source,title:"Synthetic India role",employer:"ISRO",region:"ISRO",source_page:"https://www.isro.gov.in/Recruitment.html",last_seen_at:now-hour};
+ db.prepare("INSERT INTO official_job_notices VALUES(?,?,?,?,?,?,?,?,?,?,?,?)").run("india",...Object.values(india),"india-ref","Technical");
+ add.run("uk-failure",row.source_id,now-500,now-400,"error","failure","network");
+ const args=[row.source_id,now-8*hour,2*hour,now-5*hour,now+60000,row.source_id,new Date(now).toISOString(),now-5*86400000,10001];
+ const rows=db.prepare(SNAPSHOT_SQL).all(...args);assert.deepEqual(rows.map(r=>r.source_id),[source]);assert.equal(compileCatalogue({...snapshot,rows}).manifest.jobs,1);
+ }finally{db.close();}
+});

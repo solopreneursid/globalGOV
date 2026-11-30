@@ -52,11 +52,11 @@ test("redirects are not treated as reachable source checks",async()=>{
  const ok=await checkPortalUrl(source,async()=>new Response("",{status:200}));
  assert.equal(ok.status,"reachable");
 });
-test("connector inventory exposes all 58 portals and keeps SSB automated access disabled",async()=>{
+test("connector inventory exposes all 61 portals and keeps SSB automated access disabled",async()=>{
  const response=await worker.fetch(new Request("https://test.invalid/api/source-connectors"));
  assert.equal(response.status,200);
  const body=await response.json();
- assert.equal(body.total,60);
+ assert.equal(body.total,61);
  const ssb=body.sources.find(x=>x.url.includes("recruitment.ssb.gov.in"));
  assert.ok(ssb);
  assert.equal(ssb.automatedCollectionEnabled,false);
