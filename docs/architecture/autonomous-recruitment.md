@@ -19,3 +19,9 @@ Extracted the duplicated national directory into a single owned registry shared 
 ## Discovery and portable execution verification
 
 The runner now reuses the exact approved source HTML/XML response for bounded discovery, retaining candidate links and response hashes in its existing slot audit only after the source run succeeds. No second fetch or automatic source enrollment. Independent PostgreSQL concurrent-claim and execution test added to existing disposable database CI. No hosted runtime cutover or new infrastructure. The actual MPSC PDFs have zero extractable text (native run 46332109000); scan extraction and independently validated corrigenda remain necessary before publication.
+
+## Shared runtime integration
+
+Moved autonomous runtime core and link discovery to standard Web APIs, retaining the Node/PostgreSQL entry point. Existing hosted cron and portable scheduler have an explicit mutually exclusive GLOBALGOV_AUTONOMOUS_RUNNER mode; legacy slots skip instead of double-collecting. Portable mode retains database source-policy gating. Hosted mode meters D1 row usage after operations, stops subsequent calls when a budget is reached, and keeps reservations outside the per-source count; a single operation may overshoot. Hosted activation remains disabled pending full staging acceptance. Portal reachability and restricted Manitoba research collection are not performed in this mode. Bounded database retention and maintenance must be verified separately before activation; no new credentials, hosting or production authorization.
+
+Runtime integration also applies bounded expiry and revision cleanup inside the claimed autonomous slot, and restricts the portable transport to the actual reviewed source host/path/content policy. DfE expiry capped at 250 rows per call. Source history queries now share the D1 usage meter. The claim/final audit statements remain outside the meter. Source policies still cannot be automatically approved.
