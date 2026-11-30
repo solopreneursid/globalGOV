@@ -7,7 +7,7 @@ try{
  const context=await browser.newContext({viewport:{width:390,height:844}});
  const page=await context.newPage();const requests=[];page.on("request",r=>requests.push(r.url()));
  await page.goto(origin+"/",{waitUntil:"domcontentloaded"});
- await page.getByRole("button",{name:"Search"}).click();
+ await page.getByRole("button",{name:"Search",exact:true}).click();
  await page.locator("#results article a").first().waitFor({timeout:60000});
  await page.locator("#results article a").first().click();
  await page.getByRole("link",{name:"Read the official recruitment notice / apply"}).waitFor({timeout:30000});

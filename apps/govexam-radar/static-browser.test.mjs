@@ -31,7 +31,7 @@ test("real browser: search, current membership, no-JS, expiry, withdrawal and ve
   await page.getByRole("link",{name:"Feeds",exact:true}).click();
   await page.locator("#portal-country").selectOption("India");await page.getByRole("button",{name:"Filter portals"}).click();
   await page.getByRole("link",{name:"Radar",exact:true}).click();
-  await page.locator("#q").fill("engineer");await page.getByRole("button",{name:"Search"}).click();
+  await page.locator("#q").fill("engineer");await page.getByRole("button",{name:"Search",exact:true}).click();
   await page.getByRole("link",{name:"Synthetic engineer"}).waitFor();
   await page.locator("#results article").filter({hasText:"Synthetic engineer"}).getByRole("button",{name:"Save opportunity"}).click();
   await page.getByRole("link",{name:"Saved",exact:true}).click();
@@ -40,7 +40,7 @@ test("real browser: search, current membership, no-JS, expiry, withdrawal and ve
   await page.locator("#alert-list").getByText("Synthetic engineer").waitFor();
   await page.reload();await page.locator("#alert-list").getByText("Synthetic engineer").waitFor();
   await page.getByRole("link",{name:"Radar",exact:true}).click();
-  await page.locator("#q").fill("engineer");await page.getByRole("button",{name:"Search"}).click();
+  await page.locator("#q").fill("engineer");await page.getByRole("button",{name:"Search",exact:true}).click();
   await page.getByRole("link",{name:"Synthetic engineer"}).click();
   await page.getByRole("link",{name:"Read the official recruitment notice / apply"}).waitFor();
   assert.match(await page.locator("#observed").textContent(),/Last observed:/);
