@@ -1,7 +1,7 @@
 // Portable static-first compiler. Explicit UK DfE and ISRO publication scope.
 // No private database rows, arbitrary HTML, external scripts or ads.
 import {createHash} from "node:crypto";
-import {productBody,PRODUCT_CSS,PRODUCT_JS} from "./static-product-ui.mjs";
+import {productBody,PRODUCT_CSS,PRODUCT_JS,PRODUCT_SW,PRODUCT_ICON,PRODUCT_MANIFEST} from "./static-product-ui.mjs";
 const SOURCE="uk-dfe-teaching-vacancies",ISRO="india-isro-opportunities",DAY=86400000,HOUR=3600000;
 const COUNTRY=Object.freeze({[SOURCE]:"United Kingdom",[ISRO]:"India"});
 const PREFIX=Object.freeze({[SOURCE]:"uk",[ISRO]:"india"});
@@ -71,15 +71,15 @@ export function compileCatalogue({rows,generatedAt,sourceHealthy,origin=null,ind
   globalShards.push({path:"/"+name,count:chunk.length});
  }
  add("index/manifest.json",JSON.stringify({schema:1,source:SOURCE,sources:[...new Set(jobs.map(j=>j.source))].sort(),generatedAt:now,validUntil,count:jobs.length,shards,globalShards}));
- add("index.html",page("Government jobs and examinations",productBody({jobs,regionLinks,generatedAt:now,validUntil}),{indexable,canonical:origin?origin+"/":null}).replace('<script defer src="/catalogue.js"></script>','<link rel="stylesheet" href="/product.css"><script defer src="/product.js"></script>'));
- add("product.css",PRODUCT_CSS);add("product.js",PRODUCT_JS);
+ add("index.html",page("Government jobs and examinations",productBody({jobs,regionLinks,generatedAt:now,validUntil}),{indexable,canonical:origin?origin+"/":null}).replace('<script defer src="/catalogue.js"></script>','<meta name="theme-color" content="#102b3d"><link rel="icon" href="/icon-product.svg" type="image/svg+xml"><link rel="manifest" href="/manifest.webmanifest"><link rel="stylesheet" href="/product.css"><script defer src="/product.js"></script>'));
+ add("product.css",PRODUCT_CSS);add("product.js",PRODUCT_JS);add("manifest.webmanifest",PRODUCT_MANIFEST);add("icon-product.svg",PRODUCT_ICON);add("sw-product.js",PRODUCT_SW);
  add("404.html",page("Notice unavailable",'<h1>Notice unavailable</h1><p>This recruitment notice may have closed, changed or been withdrawn. <a href="/">Browse the current catalogue</a> or verify directly with the recruiting organization.</p>'));
  add("style.css",CSS);add("catalogue.js",JS);
  add("privacy/index.html",page("Privacy",'<h1>Privacy</h1><p>This static application does not require an account or collect application data. Bookmarks and saved searches are stored in your browser and can be exported or deleted. Hosting providers may process standard access logs. Applications take place on official external websites. Contact: connect@yorphives.com.</p>'));
  add("terms/index.html",page("Terms",'<h1>Terms</h1><p>Free informational index of official notices. Confirm eligibility, deadlines and application requirements at the official source. Information may be incomplete or outdated.</p>'));
  add("robots.txt",indexable?"User-agent: *\nAllow: /\nSitemap: "+origin+"/sitemap.xml\n":"User-agent: *\nDisallow: /\n");
  add("sitemap.xml",'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+(indexable?["/"].map(p=>"<url><loc>"+xml(origin+p)+"</loc></url>").join(""):"")+'</urlset>');
- add("_headers","/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n  X-Frame-Options: DENY\n  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'\n  Cache-Control: public, max-age=300, must-revalidate\n"+(indexable?"/job/*\n  X-Robots-Tag: noindex, nofollow\n/jobs/*\n  X-Robots-Tag: noindex, nofollow\n/index/*\n  X-Robots-Tag: noindex, nofollow\n/404.html\n  X-Robots-Tag: noindex, nofollow\n":"  X-Robots-Tag: noindex, nofollow\n"));
+ add("_headers","/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n  X-Frame-Options: DENY\n  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'\n  Cache-Control: public, max-age=300, must-revalidate\n"+(indexable?"/job/*\n  X-Robots-Tag: noindex, nofollow\n/jobs/*\n  X-Robots-Tag: noindex, nofollow\n/index/*\n  X-Robots-Tag: noindex, nofollow\n/404.html\n  X-Robots-Tag: noindex, nofollow\n":"  X-Robots-Tag: noindex, nofollow\n")+"/sw-product.js\n  Cache-Control: no-cache\n");
  const bytes=[...files.values()].reduce((n,x)=>n+Buffer.byteLength(x),0);
  if(files.size>LIMITS.files||bytes>LIMITS.totalBytes)throw Error("asset_budget_exceeded");
  return {files,manifest:{schema:1,generatedAt:now,validUntil,jobs:jobs.length,files:files.size,bytes,source:SOURCE,sources:[...new Set(jobs.map(j=>j.source))].sort(),indexable,digest:hash([...files].sort(([a],[b])=>a.localeCompare(b)).map(([p,v])=>p+":"+hash(v)).join("\n"))}};

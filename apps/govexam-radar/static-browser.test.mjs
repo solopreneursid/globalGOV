@@ -21,7 +21,7 @@ test("real browser: search, current membership, no-JS, expiry, withdrawal and ve
  const base="http://127.0.0.1:"+server.address().port;
  const browser=await chromium.launch({headless:true});
  try{
-  const context=await browser.newContext({viewport:{width:390,height:844}});
+  const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:"block"});
   const page=await context.newPage();
   const requests=[];page.on("request",r=>requests.push(r.url()));
   await page.goto(base+"/");
@@ -38,7 +38,9 @@ test("real browser: search, current membership, no-JS, expiry, withdrawal and ve
   await page.locator("#saved-list").getByRole("link",{name:"Synthetic engineer"}).waitFor();
   await page.getByRole("link",{name:"Alerts & updates",exact:true}).click();
   await page.locator("#alert-list").getByText("Synthetic engineer").waitFor();
+  await page.reload();await page.locator("#alert-list").getByText("Synthetic engineer").waitFor();
   await page.getByRole("link",{name:"Radar",exact:true}).click();
+  await page.locator("#q").fill("engineer");await page.getByRole("button",{name:"Search"}).click();
   await page.getByRole("link",{name:"Synthetic engineer"}).click();
   await page.getByRole("link",{name:"Read the official recruitment notice / apply"}).waitFor();
   assert.match(await page.locator("#observed").textContent(),/Last observed:/);
