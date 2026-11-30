@@ -1,19 +1,15 @@
 // Portable static-first compiler. Explicit UK DfE and ISRO publication scope.
 // No private database rows, arbitrary HTML, external scripts or ads.
 import {createHash} from "node:crypto";
+import {COUNTRY,PREFIX,officialUrl} from "./publication-registry.mjs";
 import {productBody,PRODUCT_CSS,PRODUCT_JS,PRODUCT_SW,PRODUCT_ICON,PRODUCT_MANIFEST} from "./static-product-ui.mjs";
 const SOURCE="uk-dfe-teaching-vacancies",ISRO="india-isro-opportunities",NYC="us-nyc-dcas-open-jobs",DAY=86400000,HOUR=3600000;
-const COUNTRY=Object.freeze({[SOURCE]:"United Kingdom",[ISRO]:"India",[NYC]:"United States"});
-const PREFIX=Object.freeze({[SOURCE]:"uk",[ISRO]:"india",[NYC]:"us"});
 export const LIMITS=Object.freeze({jobs:10000,files:15000,totalBytes:100*1024*1024,shardRows:250,validHours:6});
 const hash=s=>createHash("sha256").update(s).digest("hex");
 const esc=s=>String(s??"").replace(/[&<>"']/g,x=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[x]));
 const xml=esc;
 const clean=(s,n)=>typeof s==="string"&&s.trim()&&s.length<=n&&!/[\u0000-\u001f\u007f]/.test(s)?s.trim():null;
 function timestamp(x){return typeof x==="string"&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?Z$/.test(x)&&Number.isFinite(Date.parse(x))?Date.parse(x):NaN;}
-function officialUrl(raw,source){
- try{const u=new URL(raw);if(u.protocol!=="https:"||u.port||u.username||u.password||u.hash)return null; if(source===NYC&&u.hostname==="data.cityofnewyork.us"&&u.pathname==="/resource/kpav-sd4t.json"&&[...u.searchParams].length===2&&/^\d{1,12}$/.test(u.searchParams.get("job_id")||"")&&u.searchParams.get("posting_type")==="External")return u.href; if(u.search)return null; if(source===SOURCE&&u.hostname==="teaching-vacancies.service.gov.uk"&&/^\/jobs\/[a-z0-9][a-z0-9-]{0,250}\/?$/i.test(u.pathname))return u.href; if(source===ISRO&&u.hostname==="www.isro.gov.in"&&/^\/[A-Za-z0-9_/-]+\.html$/i.test(u.pathname))return u.href; return null;}catch{return null;}
-}
 function page(title,body,{canonical=null,indexable=false}={}){
  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="'+(indexable?"index,follow":"noindex,nofollow")+'"><title>'+esc(title)+' · globalGOV</title>'+(canonical?'<link rel="canonical" href="'+esc(canonical)+'">':'')+'<link rel="stylesheet" href="/style.css"><script defer src="/catalogue.js"></script></head><body><header><a href="/">globalGOV</a><span>Government jobs &amp; examinations</span></header><main>'+body+'</main><footer><p>UK source: Department for Education. Contains public sector information licensed under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence v3.0</a>. India source: Indian Space Research Organisation / Department of Space, Government of India (<a href="https://www.isro.gov.in/Website_Policy.html">website policy</a>). US source: <a href="https://data.cityofnewyork.us/City-Government/Jobs-NYC-Postings/kpav-sd4t">NYC Open Data / DCAS</a> (external postings, filtered factual metadata, latest source snapshot; <a href="https://data.cityofnewyork.us/stories/s/Terms-of-Use/k9k7-3cje">terms</a>). No endorsement implied. Always verify on the official website. No fee for access or applying through this index.</p><a href="/privacy/">Privacy</a> · <a href="/terms/">Terms</a></footer></body></html>';
 }
