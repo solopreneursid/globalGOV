@@ -185,7 +185,7 @@ export async function ingestDfE(db,fetcher=fetch,clock=Date.now(),meta={}){
   const nextPage=page>=parsed.totalPages?1:page+1;
   await db.prepare("INSERT INTO source_feed_cursors(source_id,next_page,last_total_pages,last_success_at) VALUES(?,?,?,?) ON CONFLICT(source_id) DO UPDATE SET next_page=excluded.next_page,last_total_pages=excluded.last_total_pages,last_success_at=excluded.last_success_at")
    .bind(DFE_SOURCE.id,nextPage,parsed.totalPages,now).run();
-  await db.prepare("UPDATE official_job_notices SET life_status='expired' WHERE source_id=? AND life_status='open' AND closing_at<=?")
+  await db.prepare("UPDATE official_job_notices SET life_status='expired' WHERE id IN (SELECT id FROM official_job_notices WHERE source_id=? AND life_status='open' AND closing_at<=? ORDER BY closing_at,id LIMIT 250) AND life_status='open'")
    .bind(DFE_SOURCE.id,new Date(now).toISOString()).run();
   outcome.state="ok";outcome.details=JSON.stringify({page,nextPage,totalPages:parsed.totalPages,rejected:parsed.rejected,origin:meta?.origin||"scheduled"}).slice(0,800);
   return outcome;

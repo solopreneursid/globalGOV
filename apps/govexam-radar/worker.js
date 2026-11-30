@@ -280,7 +280,7 @@ export default {
         // Exclusive replacement: legacy UK, Manitoba and portal tasks never run in parallel.
         if(task!=="portals")return {state:"not_due",reason:"autonomous_slot_only"};
         if(env?.REQUIRE_SOURCE_POLICY_REGISTRY==="true")throw Error("hosted_autonomous_policy_registry_requires_portable_scheduler");
-        const result=await runAutonomousSlot({db:env.DB,requireDbUsage:true});
+        const result=await runAutonomousSlot({db:env.DB,requireDbUsage:true,maintenance:true});
         console.log(JSON.stringify({event:"autonomous_collection",state:result.state,outcomes:result.outcomes,usage:result.usage}));
         return result;
       }

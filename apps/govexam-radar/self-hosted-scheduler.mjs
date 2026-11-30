@@ -99,7 +99,7 @@ export function createScheduler({ db, workerImpl = worker, env, now = Date.now, 
       if(env.GLOBALGOV_AUTONOMOUS_RUNNER==="true"){
         if(slot.task!=="portals")return {state:"not_due",reason:"autonomous_slot_only"};
         if(!env.SOURCE_POLICY_POOL)throw Error("autonomous_policy_registry_required");
-        return runAutonomousSlot({db,now:now(),resolvePolicy:async(source,clock)=>{const p=await getScheduledSourcePolicy(env.SOURCE_POLICY_POOL,source,clock);return p?.commercialReuseApproved===true;}});
+        return runAutonomousSlot({db,now:now(),maintenance:true,resolvePolicy:async(source,clock)=>{const p=await getScheduledSourcePolicy(env.SOURCE_POLICY_POOL,source,clock);return p;}});
       }
       return runScheduledSlot({ db, workerImpl, env, slot, now: now(), logger, discovery });
     })().finally(() => {
