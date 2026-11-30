@@ -19,4 +19,9 @@ jobs:
         with:
           node-version: '26'
       - run: node --test apps/govexam-radar/nrw-preview.test.mjs apps/govexam-radar/publication-registry.test.mjs apps/govexam-radar/publication-reconcile.test.mjs
-      - run: node apps/govexam-radar/nrw-preview-smoke.mjs
+      - run: node apps/govexam-radar/nrw-preview-smoke.mjs "$RUNNER_TEMP/nrw-preview"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: globalgov-nrw-real-preview
+          path: ${{ runner.temp }}/nrw-preview/public
+          retention-days: 2

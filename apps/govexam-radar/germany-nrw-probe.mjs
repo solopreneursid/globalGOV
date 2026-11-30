@@ -27,7 +27,7 @@ export function parseNrwPage(payload,{today}={}){
  return {...parseNrwSearch({results_count:rows.length,results:rows},{today}),total:payload.count,pages:payload.pages};
 }
 export async function probeNrw({fetcher=fetch,sleep,now=Date.now(),maxPages=2}={}){
- if(!Number.isSafeInteger(maxPages)||maxPages<1||maxPages>10)throw Error("nrw_page_budget");
+ if(!Number.isSafeInteger(maxPages)||maxPages<1||maxPages>120)throw Error("nrw_page_budget");
  const fetchPage=async (page)=>{const url=new URL(source.url);if(page!==null)url.searchParams.set("page",String(page));const r=await fetchOfficialSource({source,url:url.href,policyOverride:policy,fetcher,sleep,maxBytes:8*1024*1024});return {r,payload:JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(r.bytes))};};
  const {r,payload}=await fetchPage(null);
  if(Array.isArray(payload?.items)&&Number.isSafeInteger(payload.count)&&Number.isSafeInteger(payload.pages)){
@@ -41,7 +41,10 @@ export async function probeNrw({fetcher=fetch,sleep,now=Date.now(),maxPages=2}={
    received+=parsed.received;rejected+=parsed.rejected;rows.push(...parsed.rows);hash.update(item.r.bytes);bytes+=item.r.bytes.length;pagesRead++;
   }
   const complete=pagesRead===Math.max(1,first.pages)&&received===first.total;
-  return {rows,received,rejected,publicationAuthorized:false,sha256:hash.digest("hex"),bytes,pagination:{total:first.total,pages:first.pages,pagesRead,complete,dateShapes:payload.items.slice(0,3).map(x=>({published:typeof x.published==="string"?x.published.replace(/\d/g,"#").slice(0,40):typeof x.published,deadline:typeof x.deadline==="string"?x.deadline.replace(/\d/g,"#").slice(0,40):typeof x.deadline}))}};
+  // Count-complete does not imply a server-side immutable snapshot; membership
+  // may be used only after an independent complete, matching reference scan.
+  const referenceDigest=createHash("sha256").update([...seen].sort().join("\n")).digest("hex");
+  return {rows,received,rejected,publicationAuthorized:false,sha256:hash.digest("hex"),bytes,pagination:{total:first.total,pages:first.pages,pagesRead,complete,referenceDigest,dateShapes:payload.items.slice(0,3).map(x=>({published:typeof x.published==="string"?x.published.replace(/\d/g,"#").slice(0,40):typeof x.published,deadline:typeof x.deadline==="string"?x.deadline.replace(/\d/g,"#").slice(0,40):typeof x.deadline}))}};
  }
  try{return {...parseNrwSearch(payload,{today:berlinDay(now)}),sha256:createHash("sha256").update(r.bytes).digest("hex"),bytes:r.bytes.length};}
  catch(e){if(e.message==="nrw_snapshot_schema_or_count"){e.diagnostics={rootArray:Array.isArray(payload),rootType:typeof payload,rootFields:Object.keys(payload??{}).slice(0,20).filter(k=>/^[A-Za-z_][A-Za-z0-9_]{0,60}$/.test(k)).map(k=>({key:k,type:Array.isArray(payload[k])?"array":typeof payload[k],length:Array.isArray(payload[k])?payload[k].length:undefined,childKeys:payload[k]&&typeof payload[k]==="object"&&!Array.isArray(payload[k])?Object.keys(payload[k]).slice(0,15).filter(x=>/^[A-Za-z_][A-Za-z0-9_]{0,60}$/.test(x)):undefined})),countType:typeof payload?.results_count,count:Number.isSafeInteger(payload?.results_count)?payload.results_count:null,resultsType:Array.isArray(payload?.results)?"array":typeof payload?.results,resultsLength:Array.isArray(payload?.results)?payload.results.length:null};}throw e;}
