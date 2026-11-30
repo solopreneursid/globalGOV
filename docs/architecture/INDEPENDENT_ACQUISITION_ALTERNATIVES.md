@@ -1,0 +1,7 @@
+# Independent acquisition alternatives — 2026-11-30
+
+- France: municipal data from Tours Métropole Val de Loire, https://www.data.gouv.fr/datasets/offres-demploi-tours-metropole-val-de-loire, Open Licence 2.0. Original Explore API https://data.tours-metropole.fr/explore/dataset/offres-emploi-tours/api/. This is an independent issuing-authority route, not a mirror of the restricted national file. Native field and link compatibility must be checked before publication.
+- India: ICMR official employment opportunities at https://www.icmr.gov.in/employment-opportunities?status=Open, with accurate attributed reproduction terms at https://www.icmr.gov.in/copyright-policy. Restrict to the council's own notices and exclude third-party documents.
+- Jharkhand: state Rural Development Department public recruitment openings at https://applyrdd.jharkhand.gov.in/CurrentOpenings.aspx. Research only: source-specific reuse not established.
+- Italy: official gazette competition issue https://www.gazzettaufficiale.it/gazzetta/concorsi/caricaDettaglio?dataPubblicazioneGazzetta=2026-11-27&elenco30giorni=true&numeroGazzetta=92. Independent official publication route; heading counts do not establish live vacancy records.
+- Spain: Article 30, Law 39/2015 and national administrative calendars BOE-A-2025-23702 and BOE-A-2026-23826. Lower bounds do not replace issuer and applicant territorial calendars, amendments or official deadlines.
