@@ -33,7 +33,7 @@ export function parseBoeSummary(payload,date){
 }
 export async function probeBoe({date,fetcher=fetch,sleep}={}){
  day(date);
- const result=await fetchOfficialSource({source,url:origin+base+date,policyOverride:policy,fetcher,maxBytes:2*1024*1024,sleep});
+ const result=await fetchOfficialSource({source,url:origin+base+date,policyOverride:policy,fetcher,maxBytes:8*1024*1024,sleep});
  const data=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(result.bytes));
  return {...parseBoeSummary(data,date),sha256:createHash("sha256").update(result.bytes).digest("hex"),bytes:result.bytes.length};
 }
