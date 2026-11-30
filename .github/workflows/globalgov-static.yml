@@ -28,7 +28,7 @@ jobs:
         with:
           node-version: '26'
       - name: Test compiler, quota ledger, snapshot and failure boundaries
-        run: node --test apps/govexam-radar/static-publisher.test.mjs
+        run: node --test apps/govexam-radar/static-publisher.test.mjs apps/govexam-radar/autonomous-engine.test.mjs
       - name: Generate synthetic production-scale snapshot (no real private data)
         run: |
           node --input-type=module <<'NODE'

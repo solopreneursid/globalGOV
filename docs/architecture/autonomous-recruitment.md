@@ -1,0 +1,9 @@
+# Autonomous recruitment engine — first implementation increment
+
+Core module is deterministic standard JavaScript. It has no cloud or recruitment intermediary dependency. Scheduler selects eligible due sources under per-slot and daily fetch/byte reservations, prioritizes overdue work, and backs off restricted sources. Reservations are inputs from a durable runner; this pure planner does not itself reserve concurrent execution. Existing zero-cost collector's durable slot ledger remains a separate subsystem; integration is required before runtime activation.
+
+Lifecycle decisions distinguish expiry, stale visibility and official cancellation. Complete snapshot membership can hide a missing item, never fabricate withdrawal. Source-specific validation and reuse are mandatory. Static publication no longer requires UK health when a healthy approved Indian source has actual eligible records. An entirely empty/failed catalogue still fails closed. Current static manifest legacy source field is retained for compatibility; sources array is authoritative.
+
+Cleanup implements dry-run by default and one bounded atomic batch of old revisions attached to closed notices. No job records, user data, source audits or backups are deleted. Existing worker cleanup is unchanged until the bounded policy is integrated and actual retention acceptance is complete. This is not yet autonomous cleanup in the hosted environment.
+
+Next: wire planner into durable scheduler, measure actual requests/bytes and DB writes, integrate cleanup with recovery gate and portable migration tests, onboard new real sources, verify unattended execution. Meghalaya PSC live research found two reachable PDFs but identity extraction failed; do not activate. No new service, credential, DB or spend, no production authorization.
