@@ -53,3 +53,5 @@ test("staging deploy manifest covers all transitive static local imports",async(
  }
  assert.deepEqual([...declared].sort(),[...visited].sort(),"deployment manifest differs from runtime import graph");
 });
+
+test("staging scheduler mode must be explicit or preserved, and verified after upload",()=>{const current=[...settings(),{type:"plain_text",name:"GLOBALGOV_AUTONOMOUS_RUNNER",text:"true"}];assert.equal(deploymentPlan(STAGING_WORKER,current,secretList()).bindings.at(-1).text,"true");assert.equal(deploymentPlan(STAGING_WORKER,current,secretList(),{autonomousMode:"false"}).bindings.at(-1).text,"false");assert.throws(()=>deploymentPlan(STAGING_WORKER,current,secretList(),{autonomousMode:"yes"}),/invalid_autonomous_mode/);assert.throws(()=>verifyDeployment(STAGING_WORKER,current,secretList(),"false"),/verification_failed/);});

@@ -129,12 +129,12 @@ async function boundedOfficialFetch(page,fetcher=fetch){
  }
  return {error:"temporary_upstream_failure",status:null};
 }
-async function audit(db,outcome,upsertPending=false){
+async function audit(db,outcome,upsertPending=false,pendingCode="collector_claim_pending"){
  const base="INSERT INTO source_ingest_runs (id,source_id,started_at,finished_at,state,http_status,received,accepted,discarded,error_code,details) VALUES (?,?,?,?,?,?,?,?,?,?,?)";
  // Only an atomically reserved signed receipt may transition from pending
  // to completed. Unrelated existing audit records can never be overwritten.
  const sql=upsertPending?base+
-  " ON CONFLICT(id) DO UPDATE SET started_at=excluded.started_at,finished_at=excluded.finished_at,state=excluded.state,http_status=excluded.http_status,received=excluded.received,accepted=excluded.accepted,discarded=excluded.discarded,error_code=excluded.error_code,details=excluded.details WHERE source_ingest_runs.state='error' AND source_ingest_runs.error_code='collector_claim_pending'":base;
+  " ON CONFLICT(id) DO UPDATE SET started_at=excluded.started_at,finished_at=excluded.finished_at,state=excluded.state,http_status=excluded.http_status,received=excluded.received,accepted=excluded.accepted,discarded=excluded.discarded,error_code=excluded.error_code,details=excluded.details WHERE source_ingest_runs.state='error' AND source_ingest_runs.error_code='"+pendingCode+"' AND source_ingest_runs.source_id=excluded.source_id":base;
  try{
   const result=await db.prepare(sql)
    .bind(outcome.id,DFE_SOURCE.id,outcome.startedAt,outcome.finishedAt,outcome.state,
@@ -149,6 +149,11 @@ async function audit(db,outcome,upsertPending=false){
 export async function ingestDfE(db,fetcher=fetch,clock=Date.now(),meta={}){
  if(!db)throw Error("database_binding_required");
  const outcome={id:meta?.auditId||crypto.randomUUID(),startedAt:clock,finishedAt:clock,state:"error",httpStatus:null,received:0,accepted:0,discarded:0,errorCode:null,details:""};
+ if(meta.reserveAudit===true){
+  if(meta.auditId||meta.origin!=="scheduled")throw Error("invalid_native_audit_reservation");
+  const reserved=await audit(db,{...outcome,errorCode:"native_collection_pending",details:JSON.stringify({origin:"scheduled",snapshot:"pending"})});
+  if(!reserved)throw Error("native_audit_claim_failed");
+ }
  try{
   const cursor=await db.prepare("SELECT next_page,last_total_pages FROM source_feed_cursors WHERE source_id=?").bind(DFE_SOURCE.id).first();
   const page=Math.max(1,Number(cursor?.next_page)||1);
@@ -195,8 +200,8 @@ export async function ingestDfE(db,fetcher=fetch,clock=Date.now(),meta={}){
   return outcome;
  }finally{
   outcome.finishedAt=Date.now();
-  const committed=await audit(db,outcome,meta?.origin==="signed_portable_collector");
-  if(!committed && meta?.origin==="signed_portable_collector"){
+  const committed=await audit(db,outcome,meta?.origin==="signed_portable_collector"||meta.reserveAudit===true,meta.reserveAudit===true?"native_collection_pending":"collector_claim_pending");
+  if(!committed && (meta?.origin==="signed_portable_collector"||meta.reserveAudit===true)){
    outcome.state="error";outcome.errorCode="audit_write_failed";
   }
   console.log(JSON.stringify({event:"official_feed_ingestion",source:DFE_SOURCE.id,outcome:outcome.state,count:outcome.accepted,rejected:outcome.discarded,reason:outcome.errorCode}));

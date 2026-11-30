@@ -29,7 +29,7 @@ async function inspect(){
  return {bindings:settings?.bindings,secrets};
 }
 const before=await inspect();
-const metadata=deploymentPlan(name,before.bindings,before.secrets);
+const metadata=deploymentPlan(name,before.bindings,before.secrets,{autonomousMode:process.env.GLOBALGOV_AUTONOMOUS_RUNNER});
 const form=new FormData();
 form.append("metadata",new Blob([JSON.stringify(metadata)],{type:"application/json"}));
 for(const file of MODULES){
@@ -46,5 +46,5 @@ if(!response.ok||result?.success!==true)
  throw Error("cloudflare_staging_deploy_rejected_"+response.status+"_"+
   (result?.errors?.[0]?.code||"unknown"));
 const after=await inspect();
-verifyDeployment(name,after.bindings,after.secrets);
+verifyDeployment(name,after.bindings,after.secrets,metadata.bindings.find(b=>b.name==="GLOBALGOV_AUTONOMOUS_RUNNER")?.text);
 console.log("GovRadar staging deployed and encrypted INGEST_HMAC_KEY inheritance verified; D1 preserved.");
