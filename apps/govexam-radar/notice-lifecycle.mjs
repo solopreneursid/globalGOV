@@ -1,4 +1,5 @@
 // Evidence-based notice lifecycle. A missing notice on a partial page is NOT a withdrawal.
+import {cleanupRevisionBatch} from "./autonomous-engine.mjs";
 import {NYC_SOURCE,allowedCommercialPreviewSources,allowedIsroPreviewSource,allowedSsbPreviewSource} from "./source-rights.mjs";
 import {ISRO_SOURCE,isroPublicationGate} from "./isro-feed.mjs";
 import {SSB_SOURCE,ssbPublicationGate} from "./ssb-feed.mjs";
@@ -7,9 +8,9 @@ export async function expireKnownDeadlines(db,now=Date.now()){
  if(!db)return {expired:0,error:"no_database"};
  const cutoff=new Date(now).toISOString();
  try{
-  const updated=await db.prepare("UPDATE official_job_notices SET life_status='expired' WHERE life_status='open' AND closing_at<=?").bind(cutoff).run();
-  const pruned=await db.prepare("DELETE FROM notice_revisions WHERE observed_at<?").bind(now-90*86400000).run();
-  return {expired:updated.meta?.changes||0,prunedRevisions:pruned.meta?.changes||0};
+  const updated=await db.prepare("UPDATE official_job_notices SET life_status='expired' WHERE id IN (SELECT id FROM official_job_notices WHERE life_status='open' AND closing_at<=? ORDER BY closing_at,id LIMIT 250) AND life_status='open'").bind(cutoff).run();
+  const pruned=await cleanupRevisionBatch(db,{now,apply:true});
+  return {expired:updated.meta?.changes||0,prunedRevisions:pruned.deleted};
  }catch(e){console.error(JSON.stringify({event:"notice_expiry_failed",error:String(e?.message||e)}));return{error:"database_error",expired:0};}
 }
 export async function serveNoticeChanges(db,params,scope="research",publication=null){

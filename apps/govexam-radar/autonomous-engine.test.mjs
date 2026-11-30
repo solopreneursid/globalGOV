@@ -47,3 +47,19 @@ test("cleanup dry run and atomic bounded cleanup preserve live notices and recen
   assert.equal(sql.prepare("SELECT COUNT(*) n FROM notice_revisions").get().n,3);
  }finally{sql.close();}
 });
+
+test("existing scheduled lifecycle bounds expiry and revision cleanup without deleting jobs",async()=>{
+ const {expireKnownDeadlines}=await import("./notice-lifecycle.mjs");
+ const sql=new DatabaseSync(":memory:");
+ try{
+  sql.exec("CREATE TABLE official_job_notices(id TEXT PRIMARY KEY,source_id TEXT,life_status TEXT,closing_at TEXT); CREATE TABLE notice_revisions(id INTEGER PRIMARY KEY,notice_id TEXT,source_id TEXT,observed_at INTEGER);");
+  const insert=sql.prepare("INSERT INTO official_job_notices VALUES(?,?,?,?)");
+  for(let i=0;i<300;i++)insert.run("old-"+i,"india","open",new Date(now-H).toISOString());
+  insert.run("current","india","open",new Date(now+H).toISOString());
+  const db={prepare(q){return{bind(...a){return{async run(){return{meta:{changes:Number(sql.prepare(q).run(...a).changes)}}}}}}}};
+  assert.equal((await expireKnownDeadlines(db,now)).expired,250);
+  assert.equal((await expireKnownDeadlines(db,now)).expired,50);
+  assert.equal(sql.prepare("SELECT COUNT(*) n FROM official_job_notices").get().n,301);
+  assert.equal(sql.prepare("SELECT COUNT(*) n FROM official_job_notices WHERE life_status='open'").get().n,1);
+ }finally{sql.close();}
+});
