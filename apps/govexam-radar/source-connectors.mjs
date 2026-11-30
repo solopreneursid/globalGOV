@@ -265,6 +265,7 @@ export async function fetchOfficialSource({
   minIntervalMs = 5000,
   userAgent = "globalGOV",
   policyOverride = null,
+  streamConsumer = null,
   now = Date.now,
   sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 } = {}) {
@@ -273,7 +274,9 @@ export async function fetchOfficialSource({
     throw new Error("automated_access_not_approved");
   }
   if (policy.automationStatus === "research_only") throw new Error("research_only_connector");
-  if (!Number.isSafeInteger(maxBytes) || maxBytes < 1 || maxBytes > 10 * 1024 * 1024 ||
+  const streamMode=typeof streamConsumer==="function"&&policy.automationStatus==="documented_open_data_research"&&policy.allowedContentTypes.length===1&&policy.allowedContentTypes[0]==="text/csv";
+  if(streamConsumer!==null&&!streamMode)throw Error("streaming_source_policy_required");
+  if (!Number.isSafeInteger(maxBytes) || maxBytes < 1 || maxBytes > (streamMode?200:10) * 1024 * 1024 ||
       !Number.isSafeInteger(minIntervalMs) || minIntervalMs < 0 || minIntervalMs > 300000) {
     throw new Error("source_fetch_limits_invalid");
   }
@@ -320,7 +323,7 @@ export async function fetchOfficialSource({
   const response = await fetcher(target, {
     method: "GET",
     redirect: "manual",
-    signal: AbortSignal.timeout(20000),
+    signal: AbortSignal.timeout(streamMode?120000:20000),
     headers: { "User-Agent": userAgent, "Accept": policy.allowedContentTypes.join(", ") }
   });
   if (response.status >= 300 && response.status < 400) {
@@ -335,6 +338,13 @@ export async function fetchOfficialSource({
   if (!policy.allowedContentTypes.includes(contentType)) {
     await response.body?.cancel().catch(() => {});
     throw new Error("source_content_type_unapproved");
+  }
+  if(streamMode){
+    const advertised=Number(response.headers.get("content-length")||0);if(advertised>maxBytes){await response.body?.cancel().catch(()=>{});throw Error("source_response_too_large");}
+    if(!response.body)throw Error("source_empty_body");const reader=response.body.getReader();let size=0,complete=false;
+    async function* chunks(){for(;;){const {done,value}=await reader.read();if(done){complete=true;return;}size+=value.byteLength;if(size>maxBytes)throw Error("source_response_too_large");yield value;}}
+    try{const result=await streamConsumer(chunks());if(!complete)throw Error("stream_consumer_incomplete");return {sourceId:source.id,sourceUrl:target.toString(),retrievedAt:new Date(now()).toISOString(),status:response.status,contentType,streamResult:result,byteLength:size};}
+    finally{if(!complete)await reader.cancel().catch(()=>{});reader.releaseLock();}
   }
   const bytes = await readBounded(response, maxBytes);
   return {
