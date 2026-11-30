@@ -328,7 +328,9 @@ export async function fetchOfficialSource({
   });
   if (response.status >= 300 && response.status < 400) {
     await response.body?.cancel().catch(() => {});
-    throw new Error("source_redirect_requires_review");
+    const e=new Error("source_redirect_requires_review");
+    try{const redirect=new URL(response.headers.get("location"),target);e.diagnostics={status:response.status,sameOrigin:redirect.origin===target.origin,https:redirect.protocol==="https:",host:redirect.hostname,pathname:redirect.pathname.replace(/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}/gi,"{uuid}").slice(0,200),hasQuery:!!redirect.search,hasFragment:!!redirect.hash};}catch{}
+    throw e;
   }
   if (response.status !== 200) {
     await response.body?.cancel().catch(() => {});
