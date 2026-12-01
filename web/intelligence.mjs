@@ -4,6 +4,11 @@ const CHANGE_LABELS = Object.freeze({
   employment: 'Working pattern', pay: 'Pay', description: 'Role description',
 });
 const allowedEmployment = new Set(['','Full-time','Part-time']);
+const FULL_TEXT_GROUPS = ['qualifications','residency','description','application'];
+
+function validFullTextSignatures(value) {
+  return Boolean(value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === FULL_TEXT_GROUPS.length && FULL_TEXT_GROUPS.every(key => /^[a-f0-9]{64}$/.test(value[key] || '')));
+}
 
 function cleanText(value, limit) {
   return typeof value === 'string' ? value.trim().slice(0,limit) : '';
@@ -42,7 +47,8 @@ export function makeBaseline(record, source) {
   const signatures = record.signatures;
   if (!signatures || typeof signatures !== 'object' || Object.keys(CHANGE_LABELS).some(key => !/^[a-f0-9]{64}$/.test(signatures[key] || ''))) return null;
   return { sourceId:record.sourceId, sourceVersion:source.sourceVersion, contentHash:record.contentHash,
-    signatures:{...signatures}, deadlineDate:record.deadlineDate || null, deadlineRaw:record.deadlineRaw || '',
+    signatures:{...signatures}, fullTextSignatures:validFullTextSignatures(record.fullTextSignatures) ? Object.fromEntries(FULL_TEXT_GROUPS.map(key => [key,record.fullTextSignatures[key]])) : null,
+    deadlineDate:record.deadlineDate || null, deadlineRaw:record.deadlineRaw || '',
     evidenceUrl:record.evidenceUrl || '', applyUrl:record.applyUrl || '' };
 }
 export function compareWithBaseline(saved, record, source) {
@@ -54,11 +60,17 @@ export function compareWithBaseline(saved, record, source) {
   const earlier = Date.parse(current.sourceVersion) < Date.parse(previous.sourceVersion);
   if (earlier) return {state:'older',fields:[]};
   const fields = Object.keys(CHANGE_LABELS).filter(key => previous.signatures?.[key] !== current.signatures[key]);
-  if (Date.parse(current.sourceVersion) === Date.parse(previous.sourceVersion)) {
-    return {state:current.contentHash === previous.contentHash ? 'unchanged' : 'uncertain',fields:[]};
+  const previousFull = validFullTextSignatures(previous.fullTextSignatures);
+  const currentFull = validFullTextSignatures(current.fullTextSignatures);
+  if (previousFull && currentFull) for (const key of FULL_TEXT_GROUPS) {
+    if (previous.fullTextSignatures[key] !== current.fullTextSignatures[key] && !fields.includes(key)) fields.push(key);
   }
-  if (fields.length || previous.contentHash !== current.contentHash) return {state:'changed',fields:fields.map(key=>CHANGE_LABELS[key])};
-  return {state:'unchanged',fields:[]};
+  if (Date.parse(current.sourceVersion) === Date.parse(previous.sourceVersion)) {
+    if (current.contentHash !== previous.contentHash || fields.length) return {state:'uncertain',fields:[],historyIncomplete:!previousFull || !currentFull};
+    return {state:!currentFull ? 'partial' : !previousFull ? 'upgrade' : 'unchanged',fields:[]};
+  }
+  if (fields.length || previous.contentHash !== current.contentHash) return {state:'changed',fields:fields.map(key=>CHANGE_LABELS[key]),historyIncomplete:!previousFull || !currentFull};
+  return {state:!currentFull ? 'partial' : !previousFull ? 'upgrade' : 'unchanged',fields:[]};
 }
 export function compareUnavailable(saved, source, id) {
   const baseline=saved?.baseline;

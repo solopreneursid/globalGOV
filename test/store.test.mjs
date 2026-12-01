@@ -79,3 +79,40 @@ test('conflicting records are withheld without being described as missing',()=>{
     assert.deepEqual(exportCatalogue(db).sources[0].quarantinedIds,[]);
   } finally {db.close();}
 });
+
+test('new source versions record text changes beyond an excerpt while same-version changes are rejected',()=>{
+  const db=openStore(':memory:');
+  const prefix='x'.repeat(8000);
+  const first={...row(1),minimum_qual_requirements:prefix+'A'};
+  const second={...row(1),minimum_qual_requirements:prefix+'B'};
+  try {
+    saveSnapshot(db,snapshot([first]));
+    assert.throws(()=>saveSnapshot(db,snapshot([second],'2026-12-01T12:01:00.000Z','2026-11-30T12:00:00.000Z')),/full text changed without a new source version/);
+    assert.equal(db.prepare('SELECT count(*) AS n FROM collection_runs').get().n,1);
+    saveSnapshot(db,snapshot([second],'2026-12-02T12:00:00.000Z','2026-12-02T00:00:00.000Z'));
+    const record=exportCatalogue(db).opportunities[0];
+    assert.equal(record.observations[0].type,'changed');
+    assert.deepEqual(record.observations[0].changedFields,['qualifications']);
+    assert.equal(db.prepare('SELECT count(*) AS n FROM opportunity_revisions').get().n,2);
+  } finally {db.close();}
+});
+
+test('legacy databases establish full-text baselines without inventing historical changes',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'globalgov-fulltext-'));
+  const path=join(dir,'store.sqlite');
+  let db=openStore(path);
+  try {
+    saveSnapshot(db,snapshot([row(1)]));
+    const old=JSON.parse(db.prepare('SELECT content_json FROM opportunities').get().content_json);
+    delete old.fullTextSignatures;
+    db.prepare('UPDATE opportunities SET content_json=?').run(JSON.stringify(old));
+    db.exec('ALTER TABLE collection_runs DROP COLUMN full_content_hash');
+    db.close();
+    db=openStore(path);
+    assert.equal(exportCatalogue(db).sources[0].fullContentHash,null);
+    saveSnapshot(db,snapshot([row(1)],'2026-12-01T12:01:00.000Z','2026-11-30T12:00:00.000Z'));
+    assert.match(exportCatalogue(db).sources[0].fullContentHash,/^[a-f0-9]{64}$/);
+    assert.equal(db.prepare("SELECT count(*) AS n FROM observed_events WHERE event_type='changed'").get().n,0);
+    assert.equal(db.prepare('SELECT count(*) AS n FROM opportunity_revisions').get().n,2);
+  } finally {db.close();rmSync(dir,{recursive:true,force:true});}
+});

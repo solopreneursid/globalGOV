@@ -11,6 +11,7 @@ test('the small catalogue exposes no full notice and links to content-addressed 
   assert.equal(index.opportunities.length,1);
   assert.equal(JSON.stringify(index).includes('An evidence-linked qualification.'),false);
   const summary=index.opportunities[0];
+  assert.deepEqual(summary.fullTextSignatures,row.fullTextSignatures);
   const detail=JSON.parse(details.get(summary.detailPath));
   assert.equal(detail.requirements,'An evidence-linked qualification.');
   assert.equal(detail.id,summary.id);

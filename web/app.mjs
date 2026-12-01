@@ -68,7 +68,7 @@ function saveField(id, field, value) {
 }
 function addSection(parent, title, value, maybeShortened = false) {
   parent.append(el('h4','',title),el('p','',value || 'Not provided in this source. Check the official recruitment information.'));
-  if (maybeShortened) parent.append(el('p','callout','This excerpt may be shortened. Changes outside the excerpt may not be detected. Read the complete information at the official source.'));
+  if (maybeShortened) parent.append(el('p','callout','This excerpt may be shortened. Read the complete information at the official source.'));
 }
 function selectInput(label, value, options, onChange) {
   const labelNode = el('label','',label);
@@ -127,9 +127,9 @@ function addPrivateSpace(parent, record, detail, unavailable) {
   area.addEventListener('input',()=>saveField(record.id,'note',area.value)); label.append(area); parent.append(label);
 }
 function addChangeActions(parent, record, comparison, detailAvailable) {
-  if (!saved[record.id] || !detailAvailable || !['changed','untracked','uncertain'].includes(comparison.state)) return;
+  if (!saved[record.id] || !detailAvailable || !['changed','untracked','uncertain','upgrade'].includes(comparison.state)) return;
   const actions=el('div','detail-actions');
-  const button=el('button','secondary',comparison.state === 'untracked' ? 'Start tracking changes' : 'Mark this version reviewed');
+  const button=el('button','secondary',comparison.state === 'untracked' ? 'Start tracking changes' : comparison.state === 'upgrade' ? 'Start full-text tracking' : 'Mark this version reviewed');
   button.type='button';
   button.addEventListener('click',()=>{
     const baseline=makeBaseline(record,findSource(record.sourceId));
@@ -148,7 +148,7 @@ function renderDetail(parent, record, detail, unavailable, comparison) {
     if (record.salaryFrom || record.salaryTo) addSection(parent,'Salary information',[record.salaryFrom,record.salaryTo].filter(Boolean).join(' – ') + (record.salaryFrequency ? ` (${record.salaryFrequency})` : ''));
     addSection(parent,'How to apply',detail.instructions || 'Search for the reference number on the official careers portal.',detail.maybeShortened?.instructions);
     const official = el('p'); official.append(link('Open official careers portal',record.applyUrl)); parent.append(official);
-    parent.append(el('p','callout','The source may update weekly. A listing in this dataset does not guarantee that applications are still open. Confirm dates, eligibility and instructions on the official portal.'));
+    parent.append(el('p','callout','The source may update weekly. A listing in this dataset does not guarantee that applications are still open. Some source fields are not tracked. Confirm dates, eligibility and instructions on the official portal.'));
     const eventLabels={first_seen:'First seen in the dataset',changed:'Source details changed',not_seen:'No longer seen in the dataset',returned:'Seen again in the dataset',conflicted:'Conflicting source records withheld'};
     const fieldLabels={deadline:'date',qualifications:'qualifications',residency:'residency',application:'application guidance',role:'role or organization',location:'location',employment:'working pattern',pay:'pay',description:'description'};
     if (Array.isArray(detail.observations) && detail.observations.length) {
@@ -209,9 +209,12 @@ function card(record, unavailable = false, now = new Date()) {
       comparison=compareWithBaseline(saved[record.id],record,findSource(record.sourceId));
       const messages={changed:`Since you saved or last reviewed this: ${comparison.fields.join(', ') || 'other published details'} changed. Check the source.`,
         untracked:'Change tracking is not active for this saved opportunity yet. Open the details to start.',
+        upgrade:'Earlier tracking used excerpts only. Review this version to start tracking the complete text of the collected fields; earlier changes outside excerpts are unknown.',
+        partial:'This source version can track only stored excerpts. Changes outside them may be unknown; check the official source.',
         older:'This dataset is older than your saved version. Check the official source.',
         uncertain:'The available details differ, but we cannot confirm when they changed. Check the official source.',
         unavailable:'Change tracking is unavailable for this source version.'};
+      if (comparison.historyIncomplete && messages[comparison.state]) messages[comparison.state] += ' Full text was not tracked for both versions, so other changes may be unknown.';
       if (messages[comparison.state]) box.append(el('p','change-banner',messages[comparison.state]));
     }
   }

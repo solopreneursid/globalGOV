@@ -5,7 +5,7 @@ const INDEX_FIELDS = [
   'id', 'sourceId', 'reference', 'title', 'organization', 'jurisdiction',
   'country', 'kind', 'location', 'category', 'employment', 'careerLevel',
   'salaryFrom', 'salaryTo', 'salaryFrequency', 'postedDate', 'deadlineDate',
-  'deadlineRaw', 'evidenceUrl', 'applyUrl', 'contentHash', 'firstSeenAt', 'lastSeenAt',
+  'deadlineRaw', 'evidenceUrl', 'applyUrl', 'contentHash', 'fullTextSignatures', 'firstSeenAt', 'lastSeenAt',
 ];
 
 export function splitCatalogue(catalogue) {

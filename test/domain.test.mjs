@@ -37,3 +37,12 @@ test('conflicts after an excerpt boundary are not hidden by truncation',()=>{
   assert.deepEqual(result.quarantined,['nyc-jobs:42']);
   assert.equal(result.rows[0].reference,'43');
 });
+test('full-text signatures preserve evidence beyond the displayed excerpt without changing legacy identity',()=>{
+  const prefix='x'.repeat(8000);
+  const first=normalizeNYC({...record,minimum_qual_requirements:prefix+'A'});
+  const second=normalizeNYC({...record,minimum_qual_requirements:prefix+'B'});
+  assert.equal(first.requirements,second.requirements);
+  assert.equal(first.contentHash,second.contentHash);
+  assert.notEqual(first.fullTextSignatures.qualifications,second.fullTextSignatures.qualifications);
+  assert.equal(first.fullTextSignatures.residency,second.fullTextSignatures.residency);
+});

@@ -11,7 +11,8 @@ export const SOURCE = Object.freeze({
   frequency: 'weekly',
 });
 
-const text = (v, max = 8000) => typeof v === 'string' ? v.trim().replace(/\r\n?/g, '\n').slice(0, max) : '';
+const fullText = v => typeof v === 'string' ? v.trim().replace(/\r\n?/g, '\n') : '';
+const text = (v, max = 8000) => fullText(v).slice(0, max);
 export const digest = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
 // A calendar date is not an instant: never supply a time or timezone the source did not give.
@@ -64,7 +65,13 @@ export function normalizeNYC(row) {
     description: text(row.job_description, 5000), instructions: text(row.to_apply, 4000),
     evidenceUrl: evidence.href, applyUrl: SOURCE.careers,
   };
-  return { ...record, contentHash: digest(record) };
+  const fullTextSignatures = {
+    qualifications:digest(fullText(row.minimum_qual_requirements)),
+    residency:digest(fullText(row.residency_requirement)),
+    description:digest(fullText(row.job_description)),
+    application:digest(fullText(row.to_apply)),
+  };
+  return { ...record, contentHash: digest(record), fullTextSignatures };
 }
 
 export function snapshotRows(rows) {
