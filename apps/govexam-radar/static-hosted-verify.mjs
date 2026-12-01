@@ -59,6 +59,6 @@ assert.equal(active.generatedAt,m.generatedAt);
 assert.ok(active.jobs[first.id]&&active.jobs[first.id].until===first.until);
 assert.match(job.text,new RegExp('data-fingerprint="'+active.jobs[first.id].fingerprint+'"'));
 assert.match(active.jobs[first.id].fingerprint,/^[a-f0-9]{64}$/);
-assert.match(job.text,/href="https:\/\/(teaching-vacancies\.service\.gov\.uk\/jobs\/|www\.isro\.gov\.in\/|data\.cityofnewyork\.us\/resource\/kpav-sd4t\.json\?)/);
+assert.match(job.text,production?/href="https:\/\/(teaching-vacancies\.service\.gov\.uk\/jobs\/|www\.isro\.gov\.in\/|data\.cityofnewyork\.us\/resource\/kpav-sd4t\.json\?)/:/href="https:\/\/(teaching-vacancies\.service\.gov\.uk\/jobs\/|www\.isro\.gov\.in\/|data\.cityofnewyork\.us\/resource\/kpav-sd4t\.json\?|api\.karriere\.nrw\/v1\.0\/opennrw\/stellenausschreibungen\/)/);
 await get("/job/"+("0".repeat(32))+"/",404);
 console.log(JSON.stringify({verifiedStaticPreview:!production,verifiedStaticProduction:production,publicLaunchAuthorized:production,notices:m.count,requests,bytes:transferred,sourceReads:expected.usage?.rowsRead,sourceWrites:expected.usage?.rowsWritten,generatedAt:m.generatedAt}));

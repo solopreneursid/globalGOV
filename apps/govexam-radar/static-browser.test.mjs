@@ -27,6 +27,8 @@ test("real browser: search, current membership, no-JS, expiry, withdrawal and ve
   await page.goto(base+"/");
   await page.locator("#status").getByText(/matching notices/).waitFor();
   assert.equal(await page.locator("#radar").isVisible(),true);
+  assert.deepEqual(await page.locator("#country option").evaluateAll(options=>options.map(o=>o.value)),["","United Kingdom"]);
+  assert.ok(await page.locator("#portal-country option[value=India]").count());
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await page.getByRole("link",{name:"Feeds",exact:true}).click();
   await page.locator("#portal-country").selectOption("India");await page.getByRole("button",{name:"Filter portals"}).click();

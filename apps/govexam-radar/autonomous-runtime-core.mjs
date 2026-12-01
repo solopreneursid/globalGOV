@@ -53,10 +53,15 @@ export function budgetTransport(fetcher,budget,{observe}={}){
 export async function runAutonomousSlot({db,now=Date.now(),fetcher=fetch,sources=approvedCollectors(),requireDbUsage=false,resolvePolicy=null,maintenance=false}={}){
  if(!db||!Array.isArray(sources))throw Error("runner_configuration_invalid");
  const key=await claimSlot(db,now);if(!key)return {state:"not_due_or_claimed",outcomes:[]};
- const outcomes=[];let failure=null,maintenanceResult=null;
+ const outcomes=[];let failure=null,maintenanceResult=null,collectionState="not_planned",deferred=[];
  const usage={reads:0,writes:0};const collectionDb=requireDbUsage?meterCollectionDb(db,usage):db;
  try{
-  const history=await historyFor(collectionDb,sources,now),plan=planCollection({sources,history,now});
+  const history=await historyFor(collectionDb,sources,now),recoveryIds=new Set();
+  for(const failed of sources){const status=history[failed.id];if(!failed.authorityId||!status||status.state==="ok")continue;
+   for(const id of chooseRecoveryChannels({failed,channels:sources,history,now})){const alternative=history[id];if(!alternative||alternative.lastAttempt<status.lastAttempt)recoveryIds.add(id);}
+  }
+  const plan=planCollection({sources,history,now,fetchLimit:MAX_FETCH,byteLimit:MAX_BYTES,recoveryIds:[...recoveryIds]});
+  deferred=plan.deferred;collectionState=plan.selected.length?"attempted":"idle";
   // Fixed slot allocation across all sources: never borrow another slot's budget.
   let fetches=0,bytes=0;
   for(const selected of plan.selected){
@@ -79,9 +84,9 @@ export async function runAutonomousSlot({db,now=Date.now(),fetcher=fetch,sources
   if(maintenance){maintenanceResult=await expireKnownDeadlines(collectionDb,now);if(maintenanceResult.error)throw Error("autonomous_maintenance_failed");}
  }catch(e){failure=safeCode(e);}
  const ok=!failure&&outcomes.every(o=>o.state==="ok");
- const final=await db.prepare("UPDATE source_ingest_runs SET finished_at=?,state=?,error_code=?,details=? WHERE id=? AND source_id=? AND error_code='autonomous_reserved'").bind(Math.max(now,Date.now()),ok?"ok":"error",failure||(ok?null:"source_failure"),JSON.stringify({reservedFetches:MAX_FETCH,reservedBytes:MAX_BYTES,usage,outcomes,maintenance:maintenanceResult}),key,LEDGER).run();
+ const final=await db.prepare("UPDATE source_ingest_runs SET finished_at=?,state=?,error_code=?,details=? WHERE id=? AND source_id=? AND error_code='autonomous_reserved'").bind(Math.max(now,Date.now()),ok?"ok":"error",failure||(ok?null:"source_failure"),JSON.stringify({reservedFetches:MAX_FETCH,reservedBytes:MAX_BYTES,usage,outcomes,collectionState,deferred,maintenance:maintenanceResult}),key,LEDGER).run();
  if(final?.meta?.changes!==1)throw Error("slot_finalization_unconfirmed");
- return {state:ok?"ok":"error",outcomes,errorCode:failure,usage,maintenance:maintenanceResult};
+ return {state:ok?"ok":"error",outcomes,errorCode:failure,usage,collectionState,deferred,maintenance:maintenanceResult};
 }
 // Discovery reuses the exact approved HTML/XML response. No extra request,
 // no recursively visited candidate, and no automatic rights approval.

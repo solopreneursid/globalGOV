@@ -4,9 +4,10 @@ const H=3600000,D=24*H;
 export const ENGINE_LIMITS=Object.freeze({maxSourcesPerSlot:2,fetchesPerDay:32,bytesPerDay:32*1024*1024,maxRecordsPerSource:10000});
 const int=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
 const id=v=>typeof v==="string"&&/^[a-z0-9][a-z0-9_-]{0,99}$/.test(v);
-export function planCollection({sources,history={},now=Date.now(),reservedFetches=0,reservedBytes=0}={}){
- if(!Array.isArray(sources)||sources.length>10000||!int(now,1,Number.MAX_SAFE_INTEGER)||!int(reservedFetches,0,ENGINE_LIMITS.fetchesPerDay)||!int(reservedBytes,0,ENGINE_LIMITS.bytesPerDay))throw Error("invalid_scheduler_inputs");
- const seen=new Set(),due=[],deferred=[];
+export function planCollection({sources,history={},now=Date.now(),reservedFetches=0,reservedBytes=0,fetchLimit=ENGINE_LIMITS.fetchesPerDay,byteLimit=ENGINE_LIMITS.bytesPerDay,recoveryIds=[]}={}){
+ if(!Array.isArray(sources)||sources.length>10000||!int(now,1,Number.MAX_SAFE_INTEGER)||!int(reservedFetches,0,ENGINE_LIMITS.fetchesPerDay)||!int(reservedBytes,0,ENGINE_LIMITS.bytesPerDay)||!int(fetchLimit,0,ENGINE_LIMITS.fetchesPerDay)||!int(byteLimit,0,ENGINE_LIMITS.bytesPerDay)||reservedFetches>fetchLimit||reservedBytes>byteLimit)throw Error("invalid_scheduler_inputs");
+ if(!Array.isArray(recoveryIds)||recoveryIds.length>10000||!recoveryIds.every(id))throw Error("invalid_recovery_ids");
+ const recovery=new Set(recoveryIds),seen=new Set(),due=[],deferred=[];
  for(const s of sources){
   if(!id(s.id)||seen.has(s.id)||!int(s.intervalMs,H,7*D)||!int(s.fetchBudget,1,16)||!int(s.byteBudget,1,16*1024*1024)||!int(s.priority,0,10))throw Error("invalid_source_configuration");
   seen.add(s.id);
@@ -19,10 +20,10 @@ export function planCollection({sources,history={},now=Date.now(),reservedFetche
   due.push({...s,next});
  }
  // Longest-overdue sources first; priority is only a tie-breaker, avoiding starvation.
- due.sort((a,b)=>a.next-b.next||b.priority-a.priority||a.id.localeCompare(b.id));
+ due.sort((a,b)=>a.next-b.next||Number(recovery.has(b.id))-Number(recovery.has(a.id))||b.priority-a.priority||a.id.localeCompare(b.id));
  const selected=[];
  for(const s of due){
-  if(selected.length>=ENGINE_LIMITS.maxSourcesPerSlot||reservedFetches+s.fetchBudget>ENGINE_LIMITS.fetchesPerDay||reservedBytes+s.byteBudget>ENGINE_LIMITS.bytesPerDay){deferred.push({id:s.id,reason:"budget"});continue;}
+  if(selected.length>=ENGINE_LIMITS.maxSourcesPerSlot||reservedFetches+s.fetchBudget>fetchLimit||reservedBytes+s.byteBudget>byteLimit){deferred.push({id:s.id,reason:"budget"});continue;}
   selected.push({id:s.id,fetchBudget:s.fetchBudget,byteBudget:s.byteBudget});reservedFetches+=s.fetchBudget;reservedBytes+=s.byteBudget;
  }
  return {selected,deferred,reservedFetches,reservedBytes};

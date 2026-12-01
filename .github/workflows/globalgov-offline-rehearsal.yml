@@ -1,0 +1,39 @@
+name: globalGOV offline export rehearsal
+on:
+  pull_request:
+    paths:
+      - 'infra/self-hosted/rehears*'
+      - 'infra/self-hosted/acquire-and-rehearse.sh'
+      - 'apps/govexam-radar/postgres-import*.mjs'
+      - 'apps/govexam-radar/d1-acquire-export*.mjs'
+      - 'infra/self-hosted/fixtures/d1-rehearsal.sql'
+      - '.github/workflows/globalgov-offline-rehearsal.yml'
+permissions:
+  contents: read
+jobs:
+  fixture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      - run: node --test apps/govexam-radar/d1-acquire-export.test.mjs
+      - name: Test isolated owner workflow with synthetic data only
+        run: |
+          set -euo pipefail
+          bash -n infra/self-hosted/rehearse-d1.sh
+          bash -n infra/self-hosted/acquire-and-rehearse.sh
+          umask 077
+          cp infra/self-hosted/fixtures/d1-rehearsal.sql "$RUNNER_TEMP/primary.sql"
+          cp infra/self-hosted/fixtures/d1-uk-rehearsal.sql "$RUNNER_TEMP/uk.sql"
+          chmod 600 "$RUNNER_TEMP/primary.sql" "$RUNNER_TEMP/uk.sql"
+          # Fixture provenance exercises the same manifest boundary; not live export evidence.
+          jq -n --arg p "$(sha256sum "$RUNNER_TEMP/primary.sql" | cut -d' ' -f1)" --arg u "$(sha256sum "$RUNNER_TEMP/uk.sql" | cut -d' ' -f1)" --argjson pb "$(stat -c %s "$RUNNER_TEMP/primary.sql")" --argjson ub "$(stat -c %s "$RUNNER_TEMP/uk.sql")" '{state:"acquired",entries:[{profile:"primary",databaseId:"b1f499a6-283b-47e8-8cd7-ef2b5f7245bc",databaseName:"hqventures-govradar-community",sha256:$p,bytes:$pb,provenance:"cloudflare_api_identity_verified"},{profile:"uk",databaseId:"c5e0b548-528c-4698-a172-a527abf68e27",databaseName:"govradar-uk-candidate-preview",sha256:$u,bytes:$ub,provenance:"cloudflare_api_identity_verified"}]}' > "$RUNNER_TEMP/acquisition.json"
+          bash infra/self-hosted/rehearse-d1.sh "$RUNNER_TEMP/primary.sql" "$RUNNER_TEMP/uk.sql" "$RUNNER_TEMP/rehearsed" "$RUNNER_TEMP/rehearsal.key" "$RUNNER_TEMP/acquisition.json"
+          jq -e '.state=="verified" and .primary.tables==12 and .primary.rows==12 and .primary.identitySequences.portal_history.value=="142" and .primary.identitySequences.notice_revisions.value=="173" and .inputProvenance=="local_cloudflare_acquisition_metadata_matched_not_attested" and .uk.tables==4 and .uk.rows==4 and .ukArchiveIsolated and (.cutoverAuthorized|not)' "$RUNNER_TEMP/rehearsed/verification.json"
+          test "$(stat -c %a "$RUNNER_TEMP/rehearsal.key")" = 600
+          test "$(stat -c %a "$RUNNER_TEMP/rehearsed/primary.enc")" = 600
+      - if: always()
+        run: rm -rf "$RUNNER_TEMP/rehearsed" "$RUNNER_TEMP/rehearsal.key" "$RUNNER_TEMP/primary.sql" "$RUNNER_TEMP/uk.sql"

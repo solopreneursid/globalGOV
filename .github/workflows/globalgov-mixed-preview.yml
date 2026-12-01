@@ -1,0 +1,29 @@
+name: globalGOV mixed real-data preview
+on:
+  pull_request:
+    paths:
+      - 'apps/govexam-radar/static-expansion*.mjs'
+      - 'apps/govexam-radar/icmr-preview*.mjs'
+      - '.github/workflows/globalgov-mixed-preview.yml'
+permissions:
+  contents: read
+concurrency:
+  group: globalgov-mixed-preview-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends poppler-utils
+      - run: node --test apps/govexam-radar/icmr-preview.test.mjs apps/govexam-radar/static-expansion.test.mjs
+      - run: node apps/govexam-radar/static-expansion-smoke.mjs "$RUNNER_TEMP/mixed-preview"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: globalgov-mixed-real-preview
+          path: ${{ runner.temp }}/mixed-preview/public
+          retention-days: 2

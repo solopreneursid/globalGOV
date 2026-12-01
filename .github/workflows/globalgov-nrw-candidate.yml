@@ -1,0 +1,27 @@
+name: globalGOV NRW publication candidate
+on:
+  pull_request:
+    paths:
+      - 'apps/govexam-radar/nrw-preview*.mjs'
+      - 'apps/govexam-radar/publication-registry.mjs'
+      - 'apps/govexam-radar/static-publisher.mjs'
+      - 'apps/govexam-radar/source-rights.mjs'
+      - '.github/workflows/globalgov-nrw-candidate.yml'
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      - run: node --test apps/govexam-radar/nrw-preview.test.mjs apps/govexam-radar/publication-registry.test.mjs apps/govexam-radar/publication-reconcile.test.mjs
+      - run: node apps/govexam-radar/nrw-preview-smoke.mjs "$RUNNER_TEMP/nrw-preview"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: globalgov-nrw-real-preview
+          path: ${{ runner.temp }}/nrw-preview/public
+          retention-days: 2

@@ -1,0 +1,36 @@
+name: globalGOV regional source research
+on:
+  pull_request:
+    paths:
+      - 'apps/govexam-radar/regional-discovery-probe.mjs'
+      - 'apps/govexam-radar/france-tabular-probe.mjs'
+      - 'apps/govexam-radar/regional-research.test.mjs'
+      - '.github/workflows/globalgov-regional-research.yml'
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      - run: node --test apps/govexam-radar/regional-research.test.mjs
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [india-meghalaya, south-africa, france-tabular]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      - if: matrix.target != 'france-tabular'
+        run: node apps/govexam-radar/regional-discovery-probe.mjs ${{ matrix.target }}
+      - if: matrix.target == 'france-tabular'
+        run: node apps/govexam-radar/france-tabular-probe.mjs

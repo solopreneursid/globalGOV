@@ -149,11 +149,12 @@ function robotsMatches(pattern,path) {
  }
  return exact?Boolean(prev[path.length]):prev.includes(1);
 }
+const ROBOTS_MAX_BYTES=500*1024;
 export function parseRobotsRules(text, userAgent = "globalGOV", requestPath = "/") {
-  if (typeof text !== "string" || new TextEncoder().encode(text).byteLength > 8192) {
+  if (typeof text !== "string" || new TextEncoder().encode(text).byteLength > ROBOTS_MAX_BYTES) {
     throw new Error("robots_document_invalid");
   }
-  const groups = [];
+  const groups = []; let ruleCount=0;
   let group = null;
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.replace(/#.*$/, "").trim();
@@ -180,6 +181,7 @@ export function parseRobotsRules(text, userAgent = "globalGOV", requestPath = "/
         if (!(value.startsWith("/") || value.startsWith("*/")) || value.length>2048 || /\$(?!$)/.test(value)) {
           throw new Error("robots_rule_syntax_unconfirmed");
         }
+        if(++ruleCount>50000)throw Error("robots_rule_count_budget");
         group.rules.push({ allow: key === "allow", path: value, normalized: robotsNormalize(value) });
       }
     }
@@ -194,8 +196,14 @@ export function parseRobotsRules(text, userAgent = "globalGOV", requestPath = "/
   if (typeof requestPath !== "string" || !requestPath.startsWith("/")) throw new Error("robots_request_path_invalid");
   if(requestPath.length>4096)throw Error("robots_request_path_invalid");
   const path = robotsNormalize(requestPath);
-  let best = null;
+  let best = null, wildcardWork=0;
   for (const rule of rules) {
+    const star=rule.normalized.indexOf("*");
+    if(star!==-1){
+      if(!path.startsWith(rule.normalized.slice(0,star)))continue;
+      wildcardWork+=rule.normalized.length*(path.length+1);
+      if(wildcardWork>20000000)throw Error("robots_wildcard_work_budget");
+    }
     if (!robotsMatches(rule.normalized,path)) continue;
     if (!best || rule.normalized.length > best.normalized.length ||
       (rule.normalized.length === best.normalized.length && rule.allow && !best.allow)) best = rule;
@@ -205,7 +213,7 @@ export function parseRobotsRules(text, userAgent = "globalGOV", requestPath = "/
 
 async function readBounded(response, maxBytes) {
   const advertised = Number(response.headers.get("content-length") || 0);
-  if (Number.isFinite(advertised) && advertised > maxBytes) throw new Error("source_response_too_large");
+  if (Number.isFinite(advertised) && advertised > maxBytes) { await response.body?.cancel().catch(() => {}); throw new Error("source_response_too_large"); }
   if (!response.body) return new Uint8Array(0);
   const reader = response.body.getReader();
   const chunks = [];
@@ -257,6 +265,7 @@ export async function fetchOfficialSource({
   minIntervalMs = 5000,
   userAgent = "globalGOV",
   policyOverride = null,
+  streamConsumer = null,
   now = Date.now,
   sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 } = {}) {
@@ -265,7 +274,9 @@ export async function fetchOfficialSource({
     throw new Error("automated_access_not_approved");
   }
   if (policy.automationStatus === "research_only") throw new Error("research_only_connector");
-  if (!Number.isSafeInteger(maxBytes) || maxBytes < 1 || maxBytes > 10 * 1024 * 1024 ||
+  const streamMode=typeof streamConsumer==="function"&&policy.automationStatus==="documented_open_data_research"&&policy.allowedContentTypes.length===1&&policy.allowedContentTypes[0]==="text/csv";
+  if(streamConsumer!==null&&!streamMode)throw Error("streaming_source_policy_required");
+  if (!Number.isSafeInteger(maxBytes) || maxBytes < 1 || maxBytes > (streamMode?200:10) * 1024 * 1024 ||
       !Number.isSafeInteger(minIntervalMs) || minIntervalMs < 0 || minIntervalMs > 300000) {
     throw new Error("source_fetch_limits_invalid");
   }
@@ -295,7 +306,10 @@ export async function fetchOfficialSource({
       await robots.body?.cancel().catch(() => {});
       throw new Error("robots_content_type_unconfirmed");
     }
-    const robotsBody = new TextDecoder("utf-8", { fatal: true }).decode(await readBounded(robots, 8192));
+    let robotsBytes;
+    try { robotsBytes = await readBounded(robots, ROBOTS_MAX_BYTES); }
+    catch (error) { if (error.message === "source_response_too_large") throw new Error("robots_response_too_large"); throw error; }
+    const robotsBody = new TextDecoder("utf-8", { fatal: true }).decode(robotsBytes);
     const decision = parseRobotsRules(robotsBody, userAgent, target.pathname + target.search);
     if (!decision.allowed) throw new Error("robots_disallow");
     crawlDelayMs=decision.delayMs||0;
@@ -309,12 +323,14 @@ export async function fetchOfficialSource({
   const response = await fetcher(target, {
     method: "GET",
     redirect: "manual",
-    signal: AbortSignal.timeout(20000),
+    signal: AbortSignal.timeout(streamMode?120000:20000),
     headers: { "User-Agent": userAgent, "Accept": policy.allowedContentTypes.join(", ") }
   });
   if (response.status >= 300 && response.status < 400) {
     await response.body?.cancel().catch(() => {});
-    throw new Error("source_redirect_requires_review");
+    const e=new Error("source_redirect_requires_review");
+    try{const redirect=new URL(response.headers.get("location"),target);e.diagnostics={status:response.status,sameOrigin:redirect.origin===target.origin,https:redirect.protocol==="https:",host:redirect.hostname,pathname:redirect.pathname.replace(/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}/gi,"{uuid}").slice(0,200),hasQuery:!!redirect.search,hasFragment:!!redirect.hash};}catch{}
+    throw e;
   }
   if (response.status !== 200) {
     await response.body?.cancel().catch(() => {});
@@ -324,6 +340,13 @@ export async function fetchOfficialSource({
   if (!policy.allowedContentTypes.includes(contentType)) {
     await response.body?.cancel().catch(() => {});
     throw new Error("source_content_type_unapproved");
+  }
+  if(streamMode){
+    const advertised=Number(response.headers.get("content-length")||0);if(advertised>maxBytes){await response.body?.cancel().catch(()=>{});throw Error("source_response_too_large");}
+    if(!response.body)throw Error("source_empty_body");const reader=response.body.getReader();let size=0,complete=false;
+    async function* chunks(){for(;;){const {done,value}=await reader.read();if(done){complete=true;return;}size+=value.byteLength;if(size>maxBytes)throw Error("source_response_too_large");yield value;}}
+    try{const result=await streamConsumer(chunks());if(!complete)throw Error("stream_consumer_incomplete");return {sourceId:source.id,sourceUrl:target.toString(),retrievedAt:new Date(now()).toISOString(),status:response.status,contentType,streamResult:result,byteLength:size};}
+    finally{if(!complete)await reader.cancel().catch(()=>{});reader.releaseLock();}
   }
   const bytes = await readBounded(response, maxBytes);
   return {

@@ -1,0 +1,31 @@
+name: globalGOV independent recruitment alternatives
+on:
+  pull_request:
+    paths:
+      - 'apps/govexam-radar/alternative-recruitment-probes*.mjs'
+      - '.github/workflows/globalgov-alternative-recruitment.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      - run: node --test apps/govexam-radar/alternative-recruitment-probes.test.mjs
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [FR, IN, JH, IT, AU]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      - run: node apps/govexam-radar/alternative-recruitment-probes.mjs ${{ matrix.target }}
