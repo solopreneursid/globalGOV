@@ -70,7 +70,12 @@ test('conflicting records are withheld without being described as missing',()=>{
     const result=saveSnapshot(db,next);
     assert.equal(result.quarantined,1);
     assert.equal(exportCatalogue(db).sources[0].quarantinedCount,1);
+    assert.deepEqual(exportCatalogue(db).sources[0].quarantinedIds,['nyc-jobs:2']);
     assert.equal(db.prepare("SELECT event_type FROM observed_events WHERE opportunity_id='nyc-jobs:2' ORDER BY id DESC LIMIT 1").get().event_type,'conflicted');
     assert.equal(exportCatalogue(db).opportunities.length,1);
+    db.exec('DELETE FROM collection_quarantines');
+    assert.equal(exportCatalogue(db).sources[0].quarantinedIds,null, 'older runs with incomplete quarantine evidence are unknown');
+    saveSnapshot(db,snapshot([row(1)],'2026-12-03T12:00:00.000Z','2026-12-03T00:00:00.000Z'));
+    assert.deepEqual(exportCatalogue(db).sources[0].quarantinedIds,[]);
   } finally {db.close();}
 });

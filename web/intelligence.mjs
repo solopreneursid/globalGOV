@@ -60,10 +60,12 @@ export function compareWithBaseline(saved, record, source) {
   if (fields.length || previous.contentHash !== current.contentHash) return {state:'changed',fields:fields.map(key=>CHANGE_LABELS[key])};
   return {state:'unchanged',fields:[]};
 }
-export function compareUnavailable(saved, source) {
+export function compareUnavailable(saved, source, id) {
   const baseline=saved?.baseline;
   if (!baseline || !source || source.id !== baseline.sourceId || !Number.isFinite(Date.parse(source.sourceVersion)) || !Number.isFinite(Date.parse(baseline.sourceVersion))) return 'unavailable';
-  return Date.parse(source.sourceVersion) >= Date.parse(baseline.sourceVersion) ? 'not_listed' : 'older';
+  if (Date.parse(source.sourceVersion) < Date.parse(baseline.sourceVersion)) return 'older';
+  if (!Array.isArray(source.quarantinedIds) || typeof id !== 'string') return 'unavailable';
+  return source.quarantinedIds.includes(id) ? 'conflicted' : 'not_listed';
 }
 export function assessmentValue(saved, field) {
   const value = saved?.assessments?.[field];

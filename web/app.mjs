@@ -186,8 +186,8 @@ function card(record, unavailable = false) {
   if (unavailable) {
     const entry=saved[record.id];
     const source=findSource(entry?.baseline?.sourceId || entry?.sourceId);
-    const status=compareUnavailable(entry,source);
-    const message=status==='not_listed' ? 'This opportunity is not in the latest accepted dataset. Its status is unknown; check the official source.' : status==='older' ? 'The available dataset is older than your saved version. Check the official source.' : 'We cannot confirm this opportunity’s current status. Check the official source.';
+    const status=compareUnavailable(entry,source,record.id);
+    const message=status==='conflicted' ? 'Conflicting source records mean this opportunity is withheld from the catalogue. Its status is unknown; check the official source.' : status==='not_listed' ? 'This opportunity is not in the latest accepted external-posting dataset. Its status is unknown; check the official source.' : status==='older' ? 'The available dataset is older than your saved version. Check the official source.' : 'We cannot confirm this opportunity’s current status. Check the official source.';
     box.append(el('p','callout',message));
   } else {
     const meta = el('div','meta');

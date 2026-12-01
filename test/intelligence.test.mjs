@@ -23,8 +23,11 @@ test('change tracking reports new source evidence but does not infer a change fr
   assert.equal(compareWithBaseline(saved,prepared(revised),source).state,'uncertain');
   assert.equal(compareWithBaseline({},prepared(base),source).state,'untracked');
   assert.equal(compareWithBaseline({baseline:{...saved.baseline,signatures:{}}},prepared(revised),{...source,sourceVersion:'2026-11-30T20:00:00Z'}).state,'untracked');
-  assert.equal(compareUnavailable(saved,source),'not_listed');
-  assert.equal(compareUnavailable(saved,null),'unavailable');
+  assert.equal(compareUnavailable(saved,{...source,quarantinedIds:[]},base.id),'not_listed');
+  assert.equal(compareUnavailable(saved,{...source,quarantinedIds:[base.id]},base.id),'conflicted');
+  assert.equal(compareUnavailable(saved,{...source,quarantinedIds:null},base.id),'unavailable');
+  assert.equal(compareUnavailable(saved,{...source,sourceVersion:'2026-11-01T00:00:00Z',quarantinedIds:[base.id]},base.id),'older');
+  assert.equal(compareUnavailable(saved,null,base.id),'unavailable');
 });
 test('legacy personal assessments remain private and understandable after the upgrade',()=>{
   assert.equal(assessmentValue({check:'yes'},'qualifications'),'appears_yes');
