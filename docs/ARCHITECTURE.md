@@ -24,7 +24,7 @@ Node 24+ with its built-in SQLite and test runner provides a dependency-free col
 
 ## Safety and release
 
-The existing hosted application and databases are separate and are not migrated or cleared by this branch. This is a new implementation, not an API- or storage-compatible deployment. The old repository revision and existing recovery resources remain rollback references. Before any deployment or cutover: verify source access and rights, real production-sized snapshots and freshness, browser accessibility on mobile and desktop, data isolation, repeatable backup/restore, staging and rollback. Never put credentials in Git. Until the source has been live-tested, the empty catalogue and the absence of supported countries must be honestly displayed.
+The existing hosted application and databases are separate and are not migrated or cleared by this branch. This is a new implementation, not an API- or storage-compatible deployment. The old repository revision and existing recovery resources remain rollback references. Before any deployment or cutover: verify source access and rights, real production-sized snapshots and freshness, browser accessibility on mobile and desktop, data isolation, repeatable backup/restore, staging and rollback. Never put credentials in Git. When no accepted snapshot is available, the catalogue must be honestly empty. A single successful source run does not establish sustained freshness or coverage.
 
 ## Market process
 

@@ -1,6 +1,6 @@
 # globalGOV
 
-A fresh start for an independent public-sector career intelligence platform. The goal is to help people discover opportunities, understand publicly available requirements and take the next step through official channels. See [the architecture](docs/ARCHITECTURE.md) and [source registry](docs/SOURCES.md).
+A fresh start for an independent public-sector career intelligence platform. The goal is to help people discover opportunities, understand publicly available requirements and take the next step through official channels. See [the architecture](docs/ARCHITECTURE.md), [source registry](docs/SOURCES.md), and [market validation protocol](docs/VALIDATION.md).
 
 This branch replaces the former application source. It is an early, limited implementation, not a complete global service. The proposed initial source is the NYC Jobs public dataset; no live dataset, production deployment, market priority or user outcome is claimed until independently verified. Search, date display, source evidence, observed dataset changes, user-entered requirements checks and a private browser-only application list are implemented. No private application status is retrieved from government sites. Nothing here guarantees eligibility or that a listing is open.
 

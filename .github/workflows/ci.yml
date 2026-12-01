@@ -26,3 +26,9 @@ jobs:
         run: npm run collect:nyc
       - name: Build an unpublished catalogue
         run: npm run build
+      - name: Save an unpublished preview for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: globalgov-unpublished-preview
+          path: dist/
+          retention-days: 3
