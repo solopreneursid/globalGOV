@@ -51,6 +51,7 @@ jobs:
         run: |
           node scripts/build-preview-worker.mjs "$SITE" "$RUNNER_TEMP/globalgov-preview-worker" --text-assets
           node --input-type=module -e 'import { readFileSync } from "node:fs"; import { gzipSync } from "node:zlib"; import { join } from "node:path"; const root = process.env.RUNNER_TEMP; const bytes = readFileSync(join(root,"globalgov-preview-worker","preview-assets.mjs")); console.log("Preview asset module: " + bytes.length + " bytes; gzip estimate: " + gzipSync(bytes).length + " bytes.");'
+          node --input-type=module -e 'import { validatePreviewPackage } from "./src/staging-publish.mjs"; import { join } from "node:path"; const root = process.env.RUNNER_TEMP; const result = await validatePreviewPackage(join(root,"globalgov-preview-worker"),join(root,"globalgov-cycle","checkpoint")); console.log(`Preview package matches restored checkpoint: ${result.catalogue.opportunities.length} records.`);'
         env:
           SITE: ${{ steps.current.outputs.site }}
       - name: Save the isolated Worker package for review
