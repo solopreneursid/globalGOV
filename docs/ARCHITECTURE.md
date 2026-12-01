@@ -28,6 +28,10 @@ Node 24+ with its built-in SQLite and test runner provides a dependency-free col
 
 The existing hosted application and databases are separate and are not migrated or cleared by this branch. This is a new implementation, not an API- or storage-compatible deployment. The old repository revision and existing recovery resources remain rollback references. Before any deployment or cutover: verify source access and rights, real production-sized snapshots and freshness, browser accessibility on mobile and desktop, data isolation, repeatable backup/restore, staging and rollback. Never put credentials in Git. When no accepted snapshot is available, the catalogue must be honestly empty. A single successful source run does not establish sustained freshness or coverage.
 
+## Isolated hosted staging
+
+An independently deployed preview can serve a verified static build under the existing canonical Worker, with no D1, secret or other application bindings. It does not deploy a new production version or change the parent's routes and scheduled triggers. The browser accesses compact, independently compressed assets; the catalogue and its content-addressed details are generated from one complete accepted snapshot. The preview visibly states that the data does not update automatically, and applies a restrictive content security policy and no-index headers. Saved items remain browser-local to the preview origin. This is a staging mechanism, not an operating collection service: sustained refresh, resource isolation checks, rollback and the other release gates remain necessary before production cutover.
+
 ## Market process
 
 Keep a research log with dated primary sources, competing alternatives and uncertainty. For every proposed market, score severity (25%), demand (20%), permitted reliable data (20%), competitor gaps (15%), cost (10%), and acquisition/revenue (10%). Record the evidence and unknowns behind each score; do not rank markets using invented numbers. Measure task completion and time to an appropriate official application, incorrect/expired results, source freshness and costs. User adoption and willingness to pay require real experiments.

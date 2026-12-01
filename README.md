@@ -25,6 +25,16 @@ npm run build
 
 This makes bounded HTTPS requests to the official dataset and requires network access. The job is not scheduled automatically, and there are no push notifications. It records source and observation dates separately and accepts only a complete, version-stable external-posting snapshot. It withholds references with conflicting source records, rejects a snapshot with no unambiguous records, and rejects a drop greater than 50% from a previous set of 20 or more postings, preserving the accepted data on failures. Investigate an exceptional drop first; `node src/cli.mjs collect-nyc --allow-large-drop` explicitly accepts a nonempty large drop after investigation. Source retention is an observation rather than proof a job is open or closed. The complete text of four collected fields is fingerprinted for change tracking, while only bounded excerpts are stored for display. Older baselines may not detect changes beyond those excerpts, and other source fields are not tracked. The original source remains the final reference. The source's own update cadence and data quality remain limits.
 
+## Prepare an isolated hosted preview
+
+After building a verified, nonempty source snapshot, package the static files for an isolated Worker preview:
+
+```sh
+node scripts/build-preview-worker.mjs dist /absolute/path/to/preview-output
+```
+
+The generated Worker serves a clearly labelled snapshot and has no database or secret bindings. The packaging command itself does not publish anything. A Cloudflare Preview belongs to the canonical staging Worker and does not replace its deployed version or enable automatic source updates. Follow the release and isolation checks in the architecture document before a preview or any production cutover.
+
 ## Backup and migration
 
 This new database is independent of the old application. No old user records, secrets, public data, API identifiers, or hosting resources are modified or migrated. A source-code replacement does not constitute a compatible cutover; plan and test any migration explicitly. SQLite is in WAL mode: use SQLite's online backup facility or `VACUUM INTO` rather than copying a live database file alone, store a protected off-host backup, and test restoration before relying on it. No backup job is configured.
