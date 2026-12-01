@@ -9,6 +9,7 @@
     "build": "node scripts/build.mjs",
     "collect:nyc": "node src/cli.mjs collect-nyc",
     "refresh:nyc": "node scripts/refresh-nyc.mjs",
+    "checkpoint": "node scripts/checkpoint.mjs",
     "serve": "node scripts/serve.mjs"
   }
 }

@@ -39,6 +39,26 @@ The command creates a separate SQLite database and static site under `var/refres
 
 The command prints the accepted generation's `site` directory. To review it locally, pass that path to `npm run serve -- <site-directory>`. Serve only the `site` subdirectory, never the parent containing the SQLite file. The generation pointer is local; it does not update a hosted website. No scheduler or publication is configured. Keep old generations and make independent, tested backups before using this as a recovery system. A crash can leave `refresh.lock` behind: verify that no refresh is running before removing the lock and retrying. Keep sufficient disk space for several full generations; automatic retention is not configured.
 
+## Export and restore an accepted catalogue
+
+To make a portable copy of the accepted public catalogue and its observation history, use a new destination directory:
+
+```sh
+npm run checkpoint -- export var/refresh var/checkpoints/nyc-2026-12-01
+```
+
+Move the entire checkpoint directory to a protected, separate location using an approved backup method. The export checks the current site, creates an online SQLite backup and records its SHA-256 hash and source observation in a manifest. It refuses to replace an existing checkpoint and shares the refresh lock. The checkpoint contains public-source records and operational history, not people's browser-only lists, notes, assessments or preferences. Browser lists require the separate user-initiated backup described above.
+
+To rehearse recovery into a **new, empty** state directory:
+
+```sh
+npm run checkpoint -- restore var/recovery-test var/checkpoints/nyc-2026-12-01
+```
+
+Pass the `site` path printed by the restore command to `npm run serve --` to inspect it. Restore verifies the copied database hash, SQLite integrity, source observation and record counts; rebuilds the site; verifies every detail; and only then creates the local current-generation pointer. It refuses to replace existing state. A checksum detects accidental corruption but does not authenticate who created a checkpoint; accept backups only from a trusted location. A checkpoint database is limited to 256 MiB. Incomplete exports or corrupted files must be investigated rather than bypassed.
+
+This is a recovery and handoff mechanism, not an off-host backup service. It does not schedule collections, transfer files, update the hosted preview, synchronize browser data, or prove a backup can be recovered on a different provider. Schedule, retention, protected storage and periodic independent restore drills still need an operational home and verification.
+
 ## Prepare an isolated hosted preview
 
 After building a verified, nonempty source snapshot, package the static files for an isolated Worker preview:
@@ -53,6 +73,6 @@ The generated Worker serves a clearly labelled snapshot and has no database or s
 
 ## Backup and migration
 
-This new database is independent of the old application. No old user records, secrets, public data, API identifiers, or hosting resources are modified or migrated. A source-code replacement does not constitute a compatible cutover; plan and test any migration explicitly. SQLite is in WAL mode: use SQLite's online backup facility or `VACUUM INTO` rather than copying a live database file alone, store a protected off-host backup, and test restoration before relying on it. No backup job is configured.
+This new database is independent of the old application. No old user records, secrets, public data, API identifiers, or hosting resources are modified or migrated. A source-code replacement does not constitute a compatible cutover; plan and test any migration explicitly. SQLite is in WAL mode: use the checkpoint command, SQLite's online backup facility or `VACUUM INTO` rather than copying a live database file alone, store a protected off-host backup, and test restoration before relying on it. No backup job is configured.
 
 Production release remains blocked until official source access, source permissions, live acquisition and complete reconciliation, mobile and desktop accessibility, security, data isolation, staging, backup/restore and rollback are verified. The Git history and existing infrastructure are recovery references. Do not deploy or remove hosted data as part of this rebuild.
