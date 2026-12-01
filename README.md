@@ -1,23 +1,32 @@
 # globalGOV
 
-An independent HQventures product for discovering official government jobs and examinations. Designed for mobile devices, students and users who need clear, accessible language.
+A fresh start for an independent public-sector career intelligence platform. The goal is to help people discover opportunities, understand publicly available requirements and take the next step through official channels. See [the architecture](docs/ARCHITECTURE.md) and [source registry](docs/SOURCES.md).
 
-Canonical repository: [solopreneursid/globalGOV](https://github.com/solopreneursid/globalGOV).
+This branch replaces the former application source. It is an early, limited implementation, not a complete global service. The proposed initial source is the NYC Jobs public dataset; no live dataset, production deployment, market priority or user outcome is claimed until independently verified. Search, date display, source evidence, observed dataset changes, user-entered requirements checks and a private browser-only application list are implemented. No private application status is retrieved from government sites. Nothing here guarantees eligibility or that a listing is open.
 
-The application lives in `apps/govexam-radar/` to preserve existing module, test and workflow paths. See [application documentation](apps/govexam-radar/README.md) and [migration record](MIGRATION.md).
+## Run locally
 
-## Infrastructure direction
+Install Node.js 24 or later; there are no runtime packages or service accounts.
 
-The approved long-term target is **Option B: owner-operated, self-hosted infrastructure**. The current isolated Cloudflare Worker/D1 staging deployment remains active only as a migration reference and rollback target. The self-hosted replacement is not yet deployed; no public DNS cutover or hosted-resource deletion is authorized.
+```sh
+npm test
+npm run build
+npm run serve
+```
 
-See [the self-hosted architecture and migration plan](docs/architecture/SELF_HOSTED.md), [self-hosted deployment foundation](infra/self-hosted/README.md), and [PostgreSQL target schema](infra/self-hosted/postgres/001_core.sql).
+Open `http://127.0.0.1:4173`. With no successful source collection the catalogue is intentionally empty. `dist/` is a disposable static build; `var/` contains the SQLite collection database and is excluded from Git. The app makes no calls to the source from the user's browser and stores personal notes only in that browser. Clearing browser storage can erase those notes.
 
-## Local verification
+## Collect from the candidate source
 
-Use Node.js 26 LTS. Run `cd apps/govexam-radar && npm test`. For browser tests install Playwright 1.56.1 and Chromium, then run `node --test browser.test.mjs uk-release-browser.test.mjs`.
+```sh
+npm run collect:nyc
+npm run build
+```
 
-No production deployment or data publishing is authorized by this migration.
-## Self-hosted runtime
+This makes bounded HTTPS requests to the official dataset and requires network access. The job is not scheduled automatically. It records source and observation dates separately and accepts only a complete, version-stable external-posting snapshot. It rejects an empty snapshot and a drop greater than 50% from a previous set of 20 or more postings, preserving the accepted data on failures. Investigate an exceptional drop first; `node src/cli.mjs collect-nyc --allow-large-drop` explicitly accepts a nonempty large drop after investigation. Source retention is an observation rather than proof a job is open or closed. The source's own update cadence and data quality remain limits.
 
-The owner-operated Node.js/PostgreSQL runtime is being built under [infra/self-hosted](infra/self-hosted/README.md). It is not ready for production use until the PostgreSQL migration, data reconciliation, source-ingestion, backup/restore and security gates pass. The existing Cloudflare staging deployment remains unchanged.
+## Backup and migration
 
+This new database is independent of the old application. No old user records, secrets, public data, API identifiers, or hosting resources are modified or migrated. A source-code replacement does not constitute a compatible cutover; plan and test any migration explicitly. SQLite is in WAL mode: use SQLite's online backup facility or `VACUUM INTO` rather than copying a live database file alone, store a protected off-host backup, and test restoration before relying on it. No backup job is configured.
+
+Production release remains blocked until official source access, source permissions, live acquisition and complete reconciliation, mobile and desktop accessibility, security, data isolation, staging, backup/restore and rollback are verified. The Git history and existing infrastructure are recovery references. Do not deploy or remove hosted data as part of this rebuild.

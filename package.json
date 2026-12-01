@@ -1,0 +1,13 @@
+{
+  "name": "globalgov-career-intelligence",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "build": "node scripts/build.mjs",
+    "collect:nyc": "node src/cli.mjs collect-nyc",
+    "serve": "node scripts/serve.mjs"
+  }
+}

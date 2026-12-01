@@ -1,0 +1,31 @@
+# Career intelligence: design and operating boundaries
+
+## Product decision
+
+A public-sector opportunity may be a role, examination, campaign, candidate pool or programme. One published notice may cover several opportunities; multiple notices may refer to one campaign. The first implementation supports external New York City job postings as an initial data-feasibility test, not as a claim that this is the best market. The public catalogue is read-only. Research and expansion depend on evidence of user need, source rights and operational feasibility.
+
+## Data flow
+
+`source policy → bounded acquisition → validate a complete stable source version → transactional evidence and opportunity reconciliation → static, attributed catalogue → search, self-check and personal list in the browser`
+
+A failed request, unknown source version, inconsistent version during pagination, malformed row, conflicting identifier, empty feed or large unexplained drop must leave the previous accepted catalogue intact. Disappearance from a full snapshot means only “no longer in this dataset”; it does not prove that the recruitment was cancelled or closed. A return or a material source change produces an observation event, not a claimed official recruitment milestone. Fetch time and the provider's dataset version are separate. The source is weekly and both retrieval and source version may be old. Direct application links must be official; if no verified per-job link is supplied, link to the official search page and show the job reference.
+
+## Data and privacy
+
+- A source policy records the authoritative publication channel, reuse basis, attribution and operational limits; accessibility alone is not permission.
+- The relational store separates sources, successful collection runs, opportunities, source evidence and observed change events. Source IDs and opportunity IDs are scoped; campaigns and jurisdictions are distinct model concepts and are not inferred from the NYC feed.
+- Eligibility text is retained as evidence, not parsed into a promise. A person's own `yes`, `no`, `unsure` or `unanswered` answer is a private aid and not an eligibility decision. Blank and ambiguous deadlines stay unknown; no relative or holiday-based deadlines are guessed. A stated NYC “post until” date is labelled as the publisher describes it, not as a guaranteed legal cutoff.
+- Personal bookmarks, notes, self-checks and application stage never enter the collection database or catalogue. They are stored only in the current browser and are lost if browser data is cleared. Public observed events and private application progress are separate.
+- The application makes no requests containing personal information. No analytics, advertising, third-party scripts or fonts are included.
+
+## Technology and trade-offs
+
+Node 24+ with its built-in SQLite and test runner provides a dependency-free collection/build pipeline. SQLite transactions and WAL are suitable for a modest single-writer deployment; a growing multi-writer system would need a database migration. The published experience is static HTML, CSS, JavaScript and a JSON snapshot, suitable for inexpensive hosting or a CDN. It does not support server-side accounts, shared progress, push alerts or continuous live queries. These capabilities require independently designed security, access control and hosting. A scheduled operator may run the collector; no schedule or paid infrastructure is activated by this repository.
+
+## Safety and release
+
+The existing hosted application and databases are separate and are not migrated or cleared by this branch. This is a new implementation, not an API- or storage-compatible deployment. The old repository revision and existing recovery resources remain rollback references. Before any deployment or cutover: verify source access and rights, real production-sized snapshots and freshness, browser accessibility on mobile and desktop, data isolation, repeatable backup/restore, staging and rollback. Never put credentials in Git. Until the source has been live-tested, the empty catalogue and the absence of supported countries must be honestly displayed.
+
+## Market process
+
+Keep a research log with dated primary sources, competing alternatives and uncertainty. For every proposed market, score severity (25%), demand (20%), permitted reliable data (20%), competitor gaps (15%), cost (10%), and acquisition/revenue (10%). Record the evidence and unknowns behind each score; do not rank markets using invented numbers. Measure task completion and time to an appropriate official application, incorrect/expired results, source freshness and costs. User adoption and willingness to pay require real experiments.

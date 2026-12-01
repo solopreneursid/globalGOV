@@ -1,0 +1,18 @@
+# Source registry
+
+## NYC Jobs public dataset — candidate for a first live integration
+
+- Publisher: NYC Department of Citywide Administrative Services, via NYC Open Data.
+- Dataset and identifier: https://data.cityofnewyork.us/City-Government/Jobs-NYC-Postings/kpav-sd4t
+- API: https://data.cityofnewyork.us/resource/kpav-sd4t.json
+- Metadata: https://data.cityofnewyork.us/api/views/kpav-sd4t.json
+- Career portal: https://cityjobs.nyc.gov/
+- Source use basis: NYC's Open Data Technical Standards Manual §2.3.2 describes published datasets as available for public use: https://www.nyc.gov/content/dam/nycgov/opendata/downloads/open-data-coordinators/NYC_OpenData_TechnicalStandardsManual.pdf
+- Attribution: NYC Department of Citywide Administrative Services, Jobs NYC Postings, source version and observed timestamp displayed with data. Transformation: restrict to externally posted records, select and normalize fields, and compare successive complete observations.
+- Dataset description: external and internal positions; this implementation excludes internal postings. Its published update frequency is weekly. The dataset can lag the recruitment site. A blank `post_until` is described by the publisher as post-until-filled; it does not establish that a job remains open.
+- Limits: one collector at a time, at most 30 pages of 500 records, one metadata request before and after, 12 MB per page, bounded timeouts, no automatic retry storm. No authenticated access, budget or registration required by this implementation. A scheduler is not configured.
+- Verification: source policy researched 2026-12-01. Network access from the development executor is restricted. Live API response, schema compatibility, rights at launch, date interpretation and completeness still require an actual permitted execution and staging review. No coverage claim is made until that succeeds.
+
+## Adding a source
+
+Confirm the publisher, allowed use and any attribution/access conditions; determine freshness and limits; capture evidence and source version; implement bounded collection; prove completeness and failure behavior; test interpretation against actual official documents. Approval of source rights and a successful collection are separate facts. Do not publish an unverified source simply because it is accessible.
