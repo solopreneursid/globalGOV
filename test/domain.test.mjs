@@ -9,9 +9,14 @@ test('calendar-only dates are validated without inventing a time zone',()=>{
   assert.equal(calendarDate('2026-12-01T00:00:00.000'),'2026-12-01');
   assert.equal(calendarDate('Until Filled'),null);
   assert.equal(calendarDate('31/12/2026'),null);
+  assert.equal(calendarDate('07-DEC-2026'),'2026-12-07');
+  assert.equal(calendarDate('29-Feb-2028'),'2028-02-29');
+  assert.equal(calendarDate('29-FEB-2027'),null);
+  assert.equal(calendarDate('01-XYZ-2026'),null);
 });
 test('external source records retain qualification evidence and unknown dates',()=>{
-  const item=normalizeNYC({...record,post_until:''});
+  const item=normalizeNYC({...record,post_until:'',full_time_part_time_indicator:'F'});
+  assert.equal(item.employment,'Full-time');
   assert.equal(item.id,'nyc-jobs:42'); assert.equal(item.deadlineDate,null);
   assert.equal(item.requirements,'A degree or equivalent experience.');
   assert.equal(new URL(item.evidenceUrl).searchParams.get('job_id'),'42');

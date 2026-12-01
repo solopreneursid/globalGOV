@@ -22,8 +22,15 @@ export function calendarDate(value) {
   if (m) [, y, month, d] = m;
   else {
     m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(v);
-    if (!m) return null;
-    [, month, d, y] = m;
+    if (m) [, month, d, y] = m;
+    else {
+      m = /^(\d{1,2})-([A-Za-z]{3})-(\d{4})$/.exec(v);
+      if (!m) return null;
+      const months = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+      [, d, month, y] = m;
+      month = months.indexOf(month.toUpperCase()) + 1;
+      if (!month) return null;
+    }
   }
   y = Number(y); month = Number(month); d = Number(d);
   const date = new Date(Date.UTC(y, month - 1, d));
@@ -39,6 +46,8 @@ export function normalizeNYC(row) {
   const organization = text(row.agency, 300);
   if (!/^\d{1,30}$/.test(reference) || !title || !organization) throw new Error('A source record is missing a valid job reference, title or agency.');
   const postUntilRaw = text(row.post_until, 150);
+  const employmentCode = text(row.full_time_part_time_indicator, 80);
+  const employment = ({F:'Full-time',P:'Part-time'})[employmentCode.toUpperCase()] || employmentCode;
   const evidence = new URL('https://data.cityofnewyork.us/resource/kpav-sd4t.json');
   evidence.searchParams.set('job_id', reference);
   evidence.searchParams.set('posting_type', 'External');
@@ -46,7 +55,7 @@ export function normalizeNYC(row) {
     id: `nyc-jobs:${reference}`, sourceId: SOURCE.id, reference, title, organization,
     jurisdiction: 'New York City, New York', country: SOURCE.country,
     kind: 'position', location: text(row.work_location_1 || row.work_location, 400),
-    category: text(row.job_category, 300), employment: text(row.full_time_part_time_indicator, 80),
+    category: text(row.job_category, 300), employment,
     careerLevel: text(row.career_level, 150),
     salaryFrom: text(row.salary_range_from, 100), salaryTo: text(row.salary_range_to, 100),
     salaryFrequency: text(row.salary_frequency, 100),
