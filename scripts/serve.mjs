@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 const root=resolve(import.meta.dirname,'..','dist');
 const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8'};
-const assets=new Set(['index.html','style.css','app.mjs','catalogue.json']);
+const assets=new Set(['index.html','style.css','app.mjs','dates.mjs','catalogue.json']);
 const port=Number(process.env.PORT || 4173);
 if (!Number.isInteger(port) || port<1 || port>65535) throw new Error('Invalid PORT.');
 createServer(async (req,res)=>{

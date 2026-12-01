@@ -6,7 +6,7 @@ const root = resolve(import.meta.dirname, '..');
 const dist = join(root, 'dist');
 const dbPath = join(root, 'var/globalgov.sqlite');
 mkdirSync(dist, { recursive:true });
-for (const file of ['index.html','style.css','app.mjs']) copyFileSync(join(root,'web',file),join(dist,file));
+for (const file of ['index.html','style.css','app.mjs','dates.mjs']) copyFileSync(join(root,'web',file),join(dist,file));
 let catalogue = emptyCatalogue();
 if (existsSync(dbPath)) {
   const db = openStore(dbPath);

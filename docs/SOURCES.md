@@ -11,8 +11,12 @@
 - Attribution: NYC Department of Citywide Administrative Services, Jobs NYC Postings, source version and observed timestamp displayed with data. Transformation: restrict to externally posted records, select and normalize fields, and compare successive complete observations.
 - Dataset description: external and internal positions; this implementation excludes internal postings. Its published update frequency is weekly. The dataset can lag the recruitment site. A blank `post_until` is described by the publisher as post-until-filled; it does not establish that a job remains open.
 - Limits: one collector at a time, at most 30 pages of 500 records, one metadata request before and after, 12 MB per page, bounded timeouts, no automatic retry storm. No authenticated access, budget or registration required by this implementation. A scheduler is not configured.
-- Verification: source policy researched 2026-12-01. Network access from the development executor is restricted. Live API response, schema compatibility, rights at launch, date interpretation and completeness still require an actual permitted execution and staging review. No coverage claim is made until that succeeds.
+- Verification: source policy researched 2026-12-01. Network access from the development executor is restricted. Two independent GitHub Actions attempts on 2026-12-01 returned HTTP 503 from the official source; no snapshot was accepted. A successful live API response, schema compatibility, rights at launch, date interpretation and completeness still require an actual permitted execution and staging review. No coverage claim is made until that succeeds.
 
 ## Adding a source
 
 Confirm the publisher, allowed use and any attribution/access conditions; determine freshness and limits; capture evidence and source version; implement bounded collection; prove completeness and failure behavior; test interpretation against actual official documents. Approval of source rights and a successful collection are separate facts. Do not publish an unverified source simply because it is accessible.
+
+## Potential alternative: France public-service listings
+
+The official [Choisir le Service Public dataset](https://www.data.gouv.fr/datasets/les-offres-diffusees-sur-choisir-le-service-public) is published under Open Licence 2.0 and includes offers submitted directly by public employers as well as offers from partner sites. Its weekly CSV is approximately 145 MB, so a future connector needs bounded streaming, license attribution, source provenance and verified resource-version handling. This is research evidence only: there is no active French connector or coverage claim in this rebuild. Market choice still needs user and competitor validation.

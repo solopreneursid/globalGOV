@@ -8,7 +8,7 @@ const MAX_BYTES = 12 * 1024 * 1024;
 
 async function jsonGet(url, fetcher) {
   const response = await fetcher(url, { headers: { accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(15000) });
-  if (!response.ok) throw new Error(`Source returned HTTP ${response.status}.`);
+  if (!response.ok) throw new Error(`Source ${new URL(url).pathname} returned HTTP ${response.status}.`);
   const type = response.headers.get('content-type') || '';
   if (!type.toLowerCase().includes('json')) throw new Error('Source returned a non-JSON response.');
   const stated = Number(response.headers.get('content-length'));

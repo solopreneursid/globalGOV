@@ -1,3 +1,5 @@
+import { dateHasPassed } from './dates.mjs';
+
 const $ = (selector) => document.querySelector(selector);
 const KEY = 'globalgov.career-list.v1';
 const PAGE = 20;
@@ -82,7 +84,10 @@ function card(record, unavailable = false) {
   } else {
     const meta = el('div','meta');
     meta.append(el('span','pill',record.location || record.jurisdiction || 'Location not provided'));
-    if (record.deadlineDate) meta.append(el('span','pill',`Posted until ${displayDate(record.deadlineDate,true)}`));
+    if (record.deadlineDate) {
+      const past = dateHasPassed(record.deadlineDate);
+      meta.append(el('span',past ? 'pill warn' : 'pill',past ? `Date passed ${displayDate(record.deadlineDate,true)} — check source` : `Posted until ${displayDate(record.deadlineDate,true)}`));
+    }
     else meta.append(el('span','pill warn',record.deadlineRaw ? `Date: ${record.deadlineRaw}` : 'No fixed date provided'));
     if (record.employment) meta.append(el('span','pill',record.employment));
     box.append(meta);
