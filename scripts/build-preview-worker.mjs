@@ -3,8 +3,9 @@ import { gzipSync } from 'node:zlib';
 import { mkdirSync, readFileSync, writeFileSync, lstatSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 
-const [inputArg, outputArg] = process.argv.slice(2);
-if (!inputArg || !outputArg) throw new Error('Usage: node scripts/build-preview-worker.mjs <verified-build-directory> <output-directory>');
+const [inputArg, outputArg, ...options] = process.argv.slice(2);
+if (!inputArg || !outputArg || options.some(option => option !== '--text-assets') || options.length > 1) throw new Error('Usage: node scripts/build-preview-worker.mjs <verified-build-directory> <output-directory> [--text-assets]');
+const textAssets = options.includes('--text-assets');
 const input = resolve(inputArg), output = resolve(outputArg);
 const MAX_FILE_BYTES = 12 * 1024 * 1024, MAX_TOTAL_BYTES = 64 * 1024 * 1024;
 let total = 0;
@@ -51,10 +52,12 @@ const types = {'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-
 const assets = Object.fromEntries([...bodies].map(([path,body]) => {
   const extension = path.slice(path.lastIndexOf('.'));
   if (!types[extension]) throw new Error(`Unsupported asset type: ${path}`);
-  return [path,{type:types[extension],hash:sha256(body),gzip:gzipSync(body,{level:6}).toString('base64')}];
+  return [path,textAssets
+    ? {type:types[extension],hash:sha256(body),body:body.toString('utf8')}
+    : {type:types[extension],hash:sha256(body),gzip:gzipSync(body,{level:6}).toString('base64')}];
 }));
 mkdirSync(output,{recursive:true});
 writeFileSync(join(output,'preview-assets.mjs'),`export default ${JSON.stringify(assets)};\n`,{mode:0o600});
 writeFileSync(join(output,'preview-worker.mjs'),readFileSync(new URL('../src/preview-worker.mjs',import.meta.url)),{mode:0o600});
 writeFileSync(join(output,'index.mjs'),"import { createPreviewHandler } from './preview-worker.mjs';\nimport assets from './preview-assets.mjs';\nexport default createPreviewHandler(assets);\n",{mode:0o600});
-console.log(JSON.stringify({assets:bodies.size,opportunities:ids.size,sourceVersion:catalogue.sources[0].sourceVersion,observedAt:catalogue.sources[0].observedAt,inputBytes:total,output}));
+console.log(JSON.stringify({assets:bodies.size,opportunities:ids.size,sourceVersion:catalogue.sources[0].sourceVersion,observedAt:catalogue.sources[0].observedAt,inputBytes:total,assetFormat:textAssets ? 'text' : 'gzip',output}));

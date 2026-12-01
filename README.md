@@ -25,6 +25,18 @@ npm run build
 
 This makes bounded HTTPS requests to the official dataset and requires network access. The job is not scheduled automatically, and there are no push notifications. It records source and observation dates separately and accepts only a complete, version-stable external-posting snapshot. It withholds references with conflicting source records, rejects a snapshot with no unambiguous records, and rejects a drop greater than 50% from a previous set of 20 or more postings, preserving the accepted data on failures. Investigate an exceptional drop first; `node src/cli.mjs collect-nyc --allow-large-drop` explicitly accepts a nonempty large drop after investigation. Source retention is an observation rather than proof a job is open or closed. The complete text of four collected fields is fingerprinted for change tracking, while only bounded excerpts are stored for display. Older baselines may not detect changes beyond those excerpts, and other source fields are not tracked. The original source remains the final reference. The source's own update cadence and data quality remain limits.
 
+## Validate successive catalogue updates
+
+To build an isolated candidate from a fresh source observation, preserving earlier accepted history:
+
+```sh
+npm run refresh:nyc
+```
+
+The command creates a separate SQLite database and static site under `var/refresh/generations/`. It validates the source, database, record count and every content-addressed detail before atomically replacing `var/refresh/current.json`. A failed collection, reconciliation or build leaves the previous current generation in place. After the first success, each refresh uses SQLite's online backup API to copy the previous database, so evidence and change history carry forward. To start from an existing accepted database on the first run, use `npm run refresh:nyc -- --bootstrap var/globalgov.sqlite`; bootstrap is refused once a current generation exists. This only imports the new rebuild's database, not the legacy product database.
+
+The command prints the accepted generation's `site` directory. To review it locally, pass that path to `npm run serve -- <site-directory>`. Serve only the `site` subdirectory, never the parent containing the SQLite file. The generation pointer is local; it does not update a hosted website. No scheduler or publication is configured. Keep old generations and make independent, tested backups before using this as a recovery system. A crash can leave `refresh.lock` behind: verify that no refresh is running before removing the lock and retrying. Keep sufficient disk space for several full generations; automatic retention is not configured.
+
 ## Prepare an isolated hosted preview
 
 After building a verified, nonempty source snapshot, package the static files for an isolated Worker preview:
@@ -32,6 +44,8 @@ After building a verified, nonempty source snapshot, package the static files fo
 ```sh
 node scripts/build-preview-worker.mjs dist /absolute/path/to/preview-output
 ```
+
+For a snapshot with many similar records, add `--text-assets` to create a text-module package that can compress more efficiently as a whole. Both formats use the same validated data and preview restrictions; check the actual uploaded size and hosting limits before deployment.
 
 The generated Worker serves a clearly labelled snapshot and has no database or secret bindings. The packaging command itself does not publish anything. A Cloudflare Preview belongs to the canonical staging Worker and does not replace its deployed version or enable automatic source updates. Follow the release and isolation checks in the architecture document before a preview or any production cutover.
 

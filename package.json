@@ -8,6 +8,7 @@
     "test": "node --test test/*.test.mjs",
     "build": "node scripts/build.mjs",
     "collect:nyc": "node src/cli.mjs collect-nyc",
+    "refresh:nyc": "node scripts/refresh-nyc.mjs",
     "serve": "node scripts/serve.mjs"
   }
 }

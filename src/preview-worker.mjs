@@ -48,6 +48,9 @@ export function createPreviewHandler(assets) {
       headers.set('ETag',`W/\"${asset.hash}\"`);
       headers.set('Vary','Accept-Encoding');
       if (request.headers.get('If-None-Match') === headers.get('ETag')) return new Response(null,{status:304,headers});
+      if (typeof asset.body === 'string') {
+        return new Response(request.method === 'HEAD' ? null : asset.body, { status:200, headers });
+      }
       const gzip = acceptsGzip(request.headers.get('Accept-Encoding'));
       const bytes = decodeBase64(asset.gzip);
       if (gzip) {

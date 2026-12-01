@@ -34,3 +34,13 @@ test('preview honors identity encoding, conditional requests and bounded routing
   assert.equal((await worker.fetch(new Request('https://preview.example/private'))).status,404);
   assert.equal((await worker.fetch(new Request('https://preview.example/',{method:'POST'}))).status,405);
 });
+
+test('preview also serves text assets and preserves conditional requests and HEAD',async()=>{
+  const textWorker=createPreviewHandler({'/index.html':{type:'text/html; charset=utf-8',hash:'c'.repeat(64),body}});
+  const response=await textWorker.fetch(new Request('https://preview.example/',{headers:{'Accept-Encoding':'gzip'}}));
+  assert.equal(response.status,200);
+  assert.equal(response.headers.get('content-encoding'),null);
+  assert.equal(await response.text(),body);
+  assert.equal((await textWorker.fetch(new Request('https://preview.example/',{method:'HEAD'}))).body,null);
+  assert.equal((await textWorker.fetch(new Request('https://preview.example/',{headers:{'If-None-Match':response.headers.get('etag')}}))).status,304);
+});
