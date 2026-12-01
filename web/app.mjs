@@ -1,4 +1,4 @@
-import { dateHasPassed } from './dates.mjs';
+import { dateIsUpcoming, daysUntilDate } from './dates.mjs';
 import { normalizePreferences, hasPreferences, rankOpportunity, makeBaseline, compareWithBaseline, compareUnavailable, assessmentValue } from './intelligence.mjs';
 
 const $ = (selector) => document.querySelector(selector);
@@ -172,7 +172,7 @@ function renderDetail(parent, record, detail, unavailable, comparison) {
   addChangeActions(parent,record,comparison,Boolean(detail));
   addPrivateSpace(parent,record,detail,unavailable);
 }
-function card(record, unavailable = false) {
+function card(record, unavailable = false, now = new Date()) {
   const box = el('article','opportunity');
   const top = el('div','card-top');
   const intro = el('div');
@@ -193,8 +193,11 @@ function card(record, unavailable = false) {
     const meta = el('div','meta');
     meta.append(el('span','pill',record.location || record.jurisdiction || 'Location not provided'));
     if (record.deadlineDate) {
-      const past = dateHasPassed(record.deadlineDate);
-      meta.append(el('span',past ? 'pill warn' : 'pill',past ? `Date passed ${displayDate(record.deadlineDate,true)} — check source` : `Posted until ${displayDate(record.deadlineDate,true)}`));
+      const days = daysUntilDate(record.deadlineDate,now);
+      const past = days !== null && days < 0;
+      const dateLabel = displayDate(record.deadlineDate,true);
+      const label = past ? `Date passed ${dateLabel} — check source` : days === 0 ? `Source date is today, ${dateLabel} (NYC)` : days !== null && days <= 7 ? `Source date in ${days} ${days === 1 ? 'day' : 'days'}, ${dateLabel} (NYC)` : `Posted until ${dateLabel}`;
+      meta.append(el('span',past || days !== null && days <= 7 ? 'pill warn' : 'pill',label));
     } else meta.append(el('span','pill warn',record.deadlineRaw ? `Date: ${record.deadlineRaw}` : 'No fixed date provided'));
     if (record.employment) meta.append(el('span','pill',record.employment));
     box.append(meta);
@@ -242,6 +245,7 @@ function updateSourceSummary() {
 }
 function render() {
   $('#saved-count').textContent = String(Object.keys(saved).length);
+  const now = new Date();
   const showSaved = $('#view').value === 'saved';
   const country = $('#country').value, deadline = $('#deadline').value;
   const words = search.toLocaleLowerCase().trim().split(/\s+/).filter(Boolean);
@@ -249,11 +253,11 @@ function render() {
   let records = catalogue.opportunities.filter(r => {
     if (showSaved && !saved[r.id]) return false;
     if (country && r.country !== country) return false;
-    if (deadline === 'known' && !r.deadlineDate || deadline === 'unknown' && r.deadlineDate) return false;
+    if (deadline === 'known' && !r.deadlineDate || deadline === 'unknown' && r.deadlineDate || deadline === 'upcoming' && !dateIsUpcoming(r.deadlineDate,now)) return false;
     const haystack = [r.title,r.organization,r.location,r.category,r.reference].join(' ').toLocaleLowerCase();
     return words.every(word=>haystack.includes(word));
   }).map(record=>({record,score:ranking ? rankOpportunity(record,preferences).score : 0}))
-    .sort((a,b) => b.score-a.score || (b.record.postedDate || '').localeCompare(a.record.postedDate || '') || a.record.title.localeCompare(b.record.title))
+    .sort((a,b) => (deadline === 'upcoming' ? a.record.deadlineDate.localeCompare(b.record.deadlineDate) : 0) || b.score-a.score || (b.record.postedDate || '').localeCompare(a.record.postedDate || '') || a.record.title.localeCompare(b.record.title))
     .map(item=>item.record);
   const ids = new Set(catalogue.opportunities.map(x => x.id));
   const unavailable = showSaved && !country && !deadline && !words.length ? Object.entries(saved).filter(([id])=>!ids.has(id)).map(([id,value])=>({id,...value,unavailable:true})) : [];
@@ -266,7 +270,7 @@ function render() {
     else if (!catalogueAvailable) container.append(empty('We could not load the catalogue','Please try again later. Your saved list is still on this device.'));
     else if (!catalogue.sources.length) container.append(empty('Opportunities are not available yet','A verified source needs a successful collection before results can appear here.'));
     else container.append(empty('No matches found','Try a different search or clear your filters.'));
-  } else for (const record of records.slice(0,shown)) container.append(card(record,Boolean(record.unavailable)));
+  } else for (const record of records.slice(0,shown)) container.append(card(record,Boolean(record.unavailable),now));
   $('#more').hidden = count <= shown;
   updateSourceSummary();
 }

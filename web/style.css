@@ -337,6 +337,10 @@ nav a:hover {
   padding:10px 36px 10px 12px;
   color:#263e3d
 }
+.filter-bar select {
+  width:100%;
+  min-width:0
+}
 .results-top {
   display:flex;
   justify-content:space-between;
