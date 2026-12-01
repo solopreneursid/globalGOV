@@ -857,3 +857,32 @@ footer p {
   gap: 12px;
   margin: 14px 0;
 }
+
+.backup-controls {
+  margin-top: 20px;
+  max-width: 560px;
+}
+.backup-controls summary {
+  color: #176c58;
+  cursor: pointer;
+  font-weight: 750;
+}
+.backup-controls p {
+  color: #526760;
+  font-size: .9rem;
+}
+.backup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+.backup-actions label {
+  color: #35574d;
+  font-size: .9rem;
+  font-weight: 700;
+}
+.backup-actions input {
+  max-width: 100%;
+  font-size: .9rem;
+}

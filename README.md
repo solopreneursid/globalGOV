@@ -16,6 +16,8 @@ npm run serve
 
 Open `http://127.0.0.1:4173`. With no successful source collection the catalogue is intentionally empty. `dist/` is a disposable static build; `var/` contains the SQLite collection database and is excluded from Git. The browser loads a compact search index, then requests the relevant public notice details only when an opportunity is opened. Preferences, saved items, assessments and notes stay in that browser; clearing browser storage can erase them. No profile or notes are sent to the source or included in the public catalogue.
 
+Use **Back up or restore your list** to download a JSON copy of saved opportunities, private notes, self-assessments and change-tracking baselines. The file is not encrypted; store it privately. Restore adds entries missing from the current browser and leaves existing entries unchanged. The backup does not include search preferences or the source catalogue. It cannot restore data if no backup was saved, and it does not synchronize devices. Backups are limited to 2,000 entries and 5 MiB.
+
 ## Collect from the candidate source
 
 ```sh

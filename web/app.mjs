@@ -1,4 +1,5 @@
 import { dateIsUpcoming, daysUntilDate } from './dates.mjs';
+import { MAX_BACKUP_BYTES, createListBackup, mergeListBackup } from './backup.mjs';
 import { normalizePreferences, hasPreferences, rankOpportunity, makeBaseline, compareWithBaseline, compareUnavailable, assessmentValue } from './intelligence.mjs';
 
 const $ = (selector) => document.querySelector(selector);
@@ -20,6 +21,13 @@ function readObject(key) {
     const parsed = JSON.parse(localStorage.getItem(key) || '{}');
     return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
   } catch { return {}; }
+}
+function currentStoredList() {
+  const value = localStorage.getItem(LIST_KEY);
+  if (value === null) return {};
+  const parsed = JSON.parse(value);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Your current list could not be read.');
+  return parsed;
 }
 function persist(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)); return true; }
@@ -298,6 +306,35 @@ for (const name of ['country','deadline','view']) $(`#${name}`).addEventListener
 $('#reset').addEventListener('click',resetFilters);
 $('#more').addEventListener('click',()=>{shown+=PAGE;render();});
 $('#show-saved').addEventListener('click',()=>{resetFilters();$('#view').value='saved';render();$('#main').scrollIntoView({behavior:'smooth'});});
+$('#export-list').addEventListener('click',()=>{
+  const status=$('#backup-status');
+  try {
+    const data=createListBackup(currentStoredList());
+    const url=URL.createObjectURL(new Blob([data],{type:'application/json'}));
+    const a=document.createElement('a');
+    a.href=url; a.download='globalgov-private-list.json'; document.body.append(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+    status.textContent='Your browser was asked to download the backup. Keep the file somewhere private.';
+  } catch (error) {
+    status.textContent='Could not create the backup. '+(error.message || 'Check browser storage and try again.');
+  }
+});
+$('#import-list').addEventListener('change',async event=>{
+  const input=event.currentTarget, status=$('#backup-status'), file=input.files?.[0];
+  if (!file) return;
+  input.disabled=true;
+  try {
+    if (file.size > MAX_BACKUP_BYTES) throw new Error('Choose a backup file smaller than 5 MiB.');
+    const body=await file.text();
+    const current=currentStoredList();
+    const result=mergeListBackup(current,body);
+    if (result.added && !persist(LIST_KEY,result.saved)) throw new Error('Your browser could not save the restored list.');
+    saved=result.saved; shown=PAGE; render();
+    status.textContent='Restored '+result.added+' '+(result.added===1?'opportunity':'opportunities')+'. Kept '+result.skipped+' already on this device unchanged.';
+  } catch (error) {
+    status.textContent='Could not restore the backup. '+(error.message || 'Your list was not changed.');
+  } finally { input.value=''; input.disabled=false; }
+});
 
 async function init() {
   displayPreferences();
