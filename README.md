@@ -23,7 +23,7 @@ npm run collect:nyc
 npm run build
 ```
 
-This makes bounded HTTPS requests to the official dataset and requires network access. The job is not scheduled automatically. It records source and observation dates separately and accepts only a complete, version-stable external-posting snapshot. It rejects an empty snapshot and a drop greater than 50% from a previous set of 20 or more postings, preserving the accepted data on failures. Investigate an exceptional drop first; `node src/cli.mjs collect-nyc --allow-large-drop` explicitly accepts a nonempty large drop after investigation. Source retention is an observation rather than proof a job is open or closed. The source's own update cadence and data quality remain limits.
+This makes bounded HTTPS requests to the official dataset and requires network access. The job is not scheduled automatically. It records source and observation dates separately and accepts only a complete, version-stable external-posting snapshot. It withholds references with conflicting source records, rejects a snapshot with no unambiguous records, and rejects a drop greater than 50% from a previous set of 20 or more postings, preserving the accepted data on failures. Investigate an exceptional drop first; `node src/cli.mjs collect-nyc --allow-large-drop` explicitly accepts a nonempty large drop after investigation. Source retention is an observation rather than proof a job is open or closed. The source's own update cadence and data quality remain limits.
 
 ## Backup and migration
 

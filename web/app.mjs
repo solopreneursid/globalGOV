@@ -67,7 +67,7 @@ function sourceInfo(source) {
   if (!source) return 'No source has been collected yet.';
   const age = Math.max(0, Date.now() - Date.parse(source.sourceVersion));
   const stale = !Number.isFinite(age) || age > 14 * 86400000;
-  return `${stale ? 'Source may be out of date. ' : ''}Dataset updated ${displayDate(source.sourceVersion)}; checked ${displayDate(source.observedAt)}.`;
+  return `${stale ? 'Source may be out of date. ' : ''}Dataset updated ${displayDate(source.sourceVersion)}; checked ${displayDate(source.observedAt)}.${source.quarantinedCount ? ` ${source.quarantinedCount} conflicting reference(s) withheld.` : ''}`;
 }
 function card(record, unavailable = false) {
   const box = el('article','opportunity');
@@ -107,7 +107,7 @@ function card(record, unavailable = false) {
     addSection(content,'How to apply',record.instructions || 'Search for the reference number on the official careers portal.');
     const official = el('p'); official.append(link('Open official careers portal',record.applyUrl)); content.append(official);
     content.append(el('p','callout','The source may update weekly. A listing in this dataset does not guarantee that applications are still open. Confirm dates, eligibility and instructions on the official portal.'));
-    const eventLabels={first_seen:'First seen in the dataset',changed:'Source details changed',not_seen:'No longer seen in the dataset',returned:'Seen again in the dataset'};
+    const eventLabels={first_seen:'First seen in the dataset',changed:'Source details changed',not_seen:'No longer seen in the dataset',returned:'Seen again in the dataset',conflicted:'Conflicting source records withheld'};
     if (record.observations?.length) {
       content.append(el('h4','','Dataset observations'));
       const list=el('ul'); for(const observation of record.observations){if(eventLabels[observation.type]) list.append(el('li','',`${eventLabels[observation.type]}: ${displayDate(observation.observedAt)}`));} content.append(list);

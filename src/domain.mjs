@@ -60,12 +60,18 @@ export function normalizeNYC(row) {
 
 export function snapshotRows(rows) {
   const unique = new Map();
+  const conflicted = new Set();
   for (const row of rows) {
     const item = normalizeNYC(row);
+    if (conflicted.has(item.id)) continue;
     const previous = unique.get(item.id);
-    if (previous && previous.contentHash !== item.contentHash) throw new Error(`Conflicting source records for ${item.reference}; snapshot rejected.`);
+    if (previous && previous.contentHash !== item.contentHash) {
+      unique.delete(item.id);
+      conflicted.add(item.id);
+      continue;
+    }
     unique.set(item.id, item);
   }
-  if (!unique.size) throw new Error('The external source snapshot is empty; the previous snapshot was retained.');
-  return [...unique.values()].sort((a,b) => a.id.localeCompare(b.id));
+  if (!unique.size) throw new Error('No unambiguous external records in the source snapshot; the previous snapshot was retained.');
+  return { rows:[...unique.values()].sort((a,b) => a.id.localeCompare(b.id)), quarantined:[...conflicted].sort() };
 }

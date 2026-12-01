@@ -26,5 +26,5 @@ test('collector rejects an unstable dataset version',async()=>{
 test('collector refuses unknown metadata, invalid JSON, and empty pages',async()=>{
   await assert.rejects(collectNYC({fetcher:async()=>response({id:'wrong'})}),/identity or dataset version/);
   await assert.rejects(collectNYC({fetcher:async()=>new Response('garbage',{headers:{'content-type':'application/json'}})}),/invalid JSON/);
-  await assert.rejects(collectNYC({fetcher:async url=>new URL(url).pathname.startsWith('/api/views') ? response(meta(1700000000)) : response([])}),/empty/);
+  await assert.rejects(collectNYC({fetcher:async url=>new URL(url).pathname.startsWith('/api/views') ? response(meta(1700000000)) : response([])}),/No unambiguous/);
 });

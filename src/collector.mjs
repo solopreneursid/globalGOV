@@ -53,5 +53,5 @@ export async function collectNYC({ fetcher = fetch, now = () => new Date() } = {
   if (!complete) throw new Error('Source exceeds the configured page budget; snapshot rejected.');
   const after = metadataVersion(await jsonGet(METADATA, fetcher, budget));
   if (before !== after) throw new Error('Source dataset changed during collection; snapshot rejected.');
-  return { source: SOURCE, startedAt, observedAt: now().toISOString(), sourceVersion: after, rows: snapshotRows(rows) };
+  return { source: SOURCE, startedAt, observedAt: now().toISOString(), sourceVersion: after, ...snapshotRows(rows) };
 }

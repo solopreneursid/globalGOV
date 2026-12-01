@@ -20,7 +20,9 @@ test('external source records retain qualification evidence and unknown dates',(
   assert.throws(()=>normalizeNYC({...record,job_id:'../../evil'}),/valid job reference/);
 });
 test('duplicate identities cannot silently replace conflicting evidence',()=>{
-  assert.equal(snapshotRows([record,record]).length,1);
-  assert.throws(()=>snapshotRows([record,{...record,business_title:'Different'}]),/Conflicting/);
-  assert.throws(()=>snapshotRows([]),/empty/);
+  assert.equal(snapshotRows([record,record]).rows.length,1);
+  const result=snapshotRows([record,{...record,business_title:'Different'},{...record,job_id:'43'}]);
+  assert.deepEqual(result.quarantined,['nyc-jobs:42']);
+  assert.equal(result.rows[0].reference,'43');
+  assert.throws(()=>snapshotRows([]),/No unambiguous/);
 });

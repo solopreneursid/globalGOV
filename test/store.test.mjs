@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { openStore, saveSnapshot, exportCatalogue } from '../src/store.mjs';
 import { SOURCE, snapshotRows } from '../src/domain.mjs';
 const row=(id,title='Analyst')=>({job_id:String(id),posting_type:'External',business_title:title,agency:'CITY'});
-const snapshot=(rows,time='2026-12-01T12:00:00.000Z',version='2026-11-30T12:00:00.000Z')=>({source:SOURCE,startedAt:time,observedAt:time,sourceVersion:version,rows:snapshotRows(rows)});
+const snapshot=(rows,time='2026-12-01T12:00:00.000Z',version='2026-11-30T12:00:00.000Z')=>({source:SOURCE,startedAt:time,observedAt:time,sourceVersion:version,...snapshotRows(rows)});
 test('reconciliation records changes and absence without calling them cancellations',()=>{
   const db=openStore(':memory:');
   try {
@@ -39,5 +39,18 @@ test('a stale or inconsistent source version cannot replace a newer accepted cat
     assert.throws(()=>saveSnapshot(db,snapshot([row(1,'Changed')])),/without a new source version/);
     assert.throws(()=>saveSnapshot(db,snapshot([row(1)],'2026-12-02T12:00:00.000Z','2026-11-29T00:00:00.000Z')),/Out-of-order/);
     assert.equal(exportCatalogue(db).opportunities[0].title,'Analyst');
+  } finally {db.close();}
+});
+
+test('conflicting records are withheld without being described as missing',()=>{
+  const db=openStore(':memory:');
+  try {
+    saveSnapshot(db,snapshot([row(1),row(2)]));
+    const next=snapshot([row(1),row(2),row(2,'Conflicting title')],'2026-12-02T12:00:00.000Z','2026-12-02T00:00:00.000Z');
+    const result=saveSnapshot(db,next);
+    assert.equal(result.quarantined,1);
+    assert.equal(exportCatalogue(db).sources[0].quarantinedCount,1);
+    assert.equal(db.prepare("SELECT event_type FROM observed_events WHERE opportunity_id='nyc-jobs:2' ORDER BY id DESC LIMIT 1").get().event_type,'conflicted');
+    assert.equal(exportCatalogue(db).opportunities.length,1);
   } finally {db.close();}
 });
