@@ -10,6 +10,8 @@ A public-sector opportunity may be a role, examination, campaign, candidate pool
 
 A failed request, unknown source version, inconsistent version during pagination, malformed row, empty feed or large unexplained drop must leave the previous accepted catalogue intact. Disappearance from a full snapshot means only “no longer in this dataset”; it does not prove that the recruitment was cancelled or closed. Conflicting rows sharing a reference are quarantined and excluded, with a distinct event if the reference had been published earlier; they are not treated as closed. A return or a material source change produces an observation event, not a claimed official recruitment milestone. Fetch time and the provider's dataset version are separate. The source is weekly and both retrieval and source version may be old. Direct application links must be official; if no verified per-job link is supplied, link to the official search page and show the job reference.
 
+Temporary connection failures and timeouts before response headers, and selected 5xx or rate-limit responses, receive at most two retries across a whole collection, with bounded backoff. The collector honors a short valid `Retry-After`; if the requested delay exceeds its limit or cannot be interpreted, it stops instead of retrying early. Other failures, including failures while reading a response body, are not retried. Exhausted attempts fail the collection before any database transaction, preserving the last accepted catalogue.
+
 ## Data and privacy
 
 - A source policy records the authoritative publication channel, reuse basis, attribution and operational limits; accessibility alone is not permission.
