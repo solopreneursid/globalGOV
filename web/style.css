@@ -469,6 +469,25 @@ nav a:hover {
 .detail-content ul {
   padding-left:20px
 }
+.detail-content .requirement-guide {
+  list-style:none;
+  padding:4px 14px;
+  border:1px solid #d5e6df;
+  border-radius:10px;
+  background:#f8fbf9
+}
+.requirement-guide li {
+  padding:10px 0
+}
+.requirement-guide li + li {
+  border-top:1px solid #dceae4
+}
+.requirement-guide strong {
+  color:#244940
+}
+.requirement-guide p {
+  margin:4px 0 0
+}
 .detail-content select,.detail-content textarea {
   display:block;
   margin:7px 0 12px;

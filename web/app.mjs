@@ -1,6 +1,6 @@
 import { dateIsUpcoming, daysUntilDate } from './dates.mjs';
 import { MAX_BACKUP_BYTES, createListBackup, mergeListBackup } from './backup.mjs';
-import { normalizePreferences, hasPreferences, rankOpportunity, makeBaseline, compareWithBaseline, compareUnavailable, assessmentValue } from './intelligence.mjs';
+import { normalizePreferences, hasPreferences, rankOpportunity, makeBaseline, compareWithBaseline, compareUnavailable, assessmentValue, requirementsGuide, sourceFreshnessWarnings } from './intelligence.mjs';
 
 const $ = (selector) => document.querySelector(selector);
 const LIST_KEY = 'globalgov.career-list.v1';
@@ -88,9 +88,8 @@ function selectInput(label, value, options, onChange) {
 }
 function sourceInfo(source) {
   if (!source) return 'No source has been collected yet.';
-  const age = Math.max(0, Date.now() - Date.parse(source.sourceVersion));
-  const stale = !Number.isFinite(age) || age > 14 * 86400000;
-  return `${stale ? 'Source may be out of date. ' : ''}Dataset updated ${displayDate(source.sourceVersion)}; checked ${displayDate(source.observedAt)}.${source.quarantinedCount ? ` ${source.quarantinedCount} conflicting reference(s) withheld.` : ''}`;
+  const warnings = sourceFreshnessWarnings(source);
+  return `${warnings.length ? `${warnings.join(' ')} ` : ''}Dataset updated ${displayDate(source.sourceVersion)}; checked ${displayDate(source.observedAt)}.${source.quarantinedCount ? ` ${source.quarantinedCount} conflicting reference(s) withheld.` : ''}`;
 }
 async function loadDetail(record) {
   if (!/^details\/[a-f0-9]{64}\.json$/.test(record.detailPath || '')) throw new Error('Invalid detail path.');
@@ -149,6 +148,13 @@ function addChangeActions(parent, record, comparison, detailAvailable) {
 function renderDetail(parent, record, detail, unavailable, comparison) {
   parent.replaceChildren();
   if (!unavailable && detail) {
+    parent.append(el('h4','','What to check before applying'));
+    parent.append(el('p','callout','Use this guide to review the evidence below. Only the recruiting organization can decide whether you qualify.'));
+    const guide=el('ul','requirement-guide');
+    for (const item of requirementsGuide(record,detail)) {
+      const row=el('li'); row.append(el('strong','',item.title),el('p','',item.message)); guide.append(row);
+    }
+    parent.append(guide);
     addSection(parent,'Minimum qualifications from the source',detail.requirements,detail.maybeShortened?.requirements);
     parent.append(el('p','callout','Other requirements may appear in the role description or official notice. Review the complete source before deciding whether to apply.'));
     if (detail.residency) addSection(parent,'Residency information',detail.residency,detail.maybeShortened?.residency);

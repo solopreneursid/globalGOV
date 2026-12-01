@@ -2,6 +2,8 @@
 
 The existence of public-sector recruitment and access to a dataset do not prove that another platform is needed. The country links and first source are feasibility choices, not market rankings. No user outcome, adoption, revenue or willingness to pay has been established.
 
+The founder can reach NYC public-sector jobseekers. The [NYC pilot protocol](NYC-PILOT.md) is ready for volunteers; no sessions have been conducted. The [market decision](MARKET-DECISION.md) records current evidence and why expansion is deferred.
+
 ## Evidence before expansion
 
 For each candidate market and user segment, record the user problem, competing services, source coverage and rights, language and accessibility, collection cost, and distribution options. Score only criteria supported by evidence: problem severity 25%, demand 20%, usable data 20%, alternative gaps 15%, operating cost 10%, and acquisition/revenue 10%. Label unknowns; do not substitute assumptions or fabricate precise scores. A market with little evidence remains unranked.

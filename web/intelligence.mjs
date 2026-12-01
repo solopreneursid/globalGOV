@@ -1,3 +1,5 @@
+import { daysUntilDate } from './dates.mjs';
+
 const CHANGE_LABELS = Object.freeze({
   deadline: 'Date', qualifications: 'Qualifications', residency: 'Residency',
   application: 'Application guidance', role: 'Role or organization', location: 'Location',
@@ -84,4 +86,44 @@ export function assessmentValue(saved, field) {
   if (['unknown','appears_yes','appears_no','interpretation'].includes(value)) return value;
   if (field === 'qualifications') return ({yes:'appears_yes',no:'appears_no',unsure:'interpretation'})[saved?.check] || 'unknown';
   return 'unknown';
+}
+export function sourceFreshnessWarnings(source, now = new Date()) {
+  if (!(now instanceof Date) || !Number.isFinite(now.valueOf())) return ['Source freshness cannot be checked.'];
+  const warnings=[];
+  const checked = typeof source?.observedAt === 'string' ? Date.parse(source.observedAt) : NaN;
+  const updated = typeof source?.sourceVersion === 'string' ? Date.parse(source.sourceVersion) : NaN;
+  if (!Number.isFinite(checked) || checked > now.valueOf() + 300000) warnings.push('Source check date is unavailable or in the future.');
+  else if (now.valueOf() - checked > 2 * 86400000) warnings.push('The source has not been checked for over two days.');
+  if (!Number.isFinite(updated) || updated > now.valueOf() + 86400000) warnings.push('Source update date is unavailable or in the future.');
+  else if (now.valueOf() - updated > 14 * 86400000) warnings.push('The source dataset is over two weeks old.');
+  return warnings;
+}
+
+// These prompts point to source evidence. They never turn free text into an eligibility ruling.
+export function requirementsGuide(record, detail, now = new Date()) {
+  const available = value => typeof value === 'string' && value.trim().length > 0;
+  const shortened = detail?.maybeShortened && typeof detail.maybeShortened === 'object' ? detail.maybeShortened : {};
+  const days = record?.sourceId === 'nyc-jobs' ? daysUntilDate(record.deadlineDate, now) : null;
+  let dateMessage;
+  if (days !== null && days < 0) dateMessage = 'The date shown by the dataset has passed. Check the official source for the current status.';
+  else if (days === 0) dateMessage = 'The source date is today in New York. Check the official source for any closing time.';
+  else if (days !== null) dateMessage = 'A source date is shown above. Check the official source for the deadline and any closing time.';
+  else if (available(record?.deadlineDate) && record?.sourceId !== 'nyc-jobs') dateMessage = 'A date appears above. Check its meaning and any closing time with the official source.';
+  else if (available(record?.deadlineRaw)) dateMessage = 'The source date could not be interpreted here. Check the official notice.';
+  else dateMessage = 'No fixed date is shown in this dataset. Check the official notice.';
+  const qualifications = available(detail?.requirements);
+  const residency = available(detail?.residency);
+  const instructions = available(detail?.instructions);
+  return [
+    { title:'Date and current status', message:dateMessage },
+    { title:'Minimum qualifications', message:qualifications
+      ? `Read the minimum qualifications below and check whether the notice describes different ways to qualify.${shortened.requirements ? ' The excerpt may be shortened; read the complete official notice.' : ''}`
+      : 'Minimum qualifications are not provided in this dataset. Check the official notice.' },
+    { title:'Residency and other conditions', message:residency
+      ? `Read the residency information below and check the notice for other conditions.${shortened.residency ? ' The excerpt may be shortened; read the complete official notice.' : ''}`
+      : 'Residency information is not provided in this dataset. Check the official notice for residency and other conditions.' },
+    { title:'How to apply', message:instructions
+      ? `Read the source instructions below and confirm the application steps on the official careers site.${shortened.instructions ? ' The excerpt may be shortened; read the complete official notice.' : ''}`
+      : 'Application instructions are not provided in this dataset. Search the official careers site using the reference number.' },
+  ];
 }

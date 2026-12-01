@@ -7,6 +7,7 @@ concurrency:
   cancel-in-progress: true
 permissions:
   contents: read
+  actions: read
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -27,20 +28,70 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Collect an official source into an isolated temporary database
-        run: npm run collect:nyc
-      - name: Build an unpublished catalogue
-        run: npm run build
+      - name: Collect and validate an isolated catalogue generation
+        run: node scripts/prepare-cycle.mjs --bootstrap "$RUNNER_TEMP/globalgov-cycle"
+      - name: Select the verified site
+        id: current
+        run: |
+          node --input-type=module <<'NODE' >> "$GITHUB_OUTPUT"
+          import { currentGeneration } from './src/refresh.mjs';
+          import { join } from 'node:path';
+          const current = currentGeneration(join(process.env.RUNNER_TEMP, 'globalgov-cycle', 'state'));
+          if (!current) throw new Error('No verified source generation was produced.');
+          console.log(`site=${current.site}`);
+          NODE
+      - name: Store short-lived checkpoint for an independent-runner restore drill
+        uses: actions/upload-artifact@v4
+        with:
+          name: globalgov-public-checkpoint
+          path: ${{ runner.temp }}/globalgov-cycle/checkpoint/
+          if-no-files-found: error
+          retention-days: 3
       - name: Verify the isolated Worker preview package
         run: |
-          node scripts/build-preview-worker.mjs dist "$RUNNER_TEMP/globalgov-preview-worker" --text-assets
+          node scripts/build-preview-worker.mjs "$SITE" "$RUNNER_TEMP/globalgov-preview-worker" --text-assets
           node --input-type=module -e 'import { readFileSync } from "node:fs"; import { gzipSync } from "node:zlib"; import { join } from "node:path"; const root = process.env.RUNNER_TEMP; const bytes = readFileSync(join(root,"globalgov-preview-worker","preview-assets.mjs")); console.log("Preview asset module: " + bytes.length + " bytes; gzip estimate: " + gzipSync(bytes).length + " bytes.");'
-      - name: Transfer verified public preview package for isolated review
-        run: |
-          node --input-type=module -e 'import { readFileSync } from "node:fs"; import { gzipSync } from "node:zlib"; import { createHash } from "node:crypto"; import { join } from "node:path"; const bytes=readFileSync(join(process.env.RUNNER_TEMP,"globalgov-preview-worker","preview-assets.mjs")); const encoded=gzipSync(bytes).toString("base64"); console.log("PREVIEW_SOURCE_SHA256:"+createHash("sha256").update(bytes).digest("hex")); console.log("PREVIEW_CHUNKS:"+Math.ceil(encoded.length/12000)); for(let i=0;i<encoded.length;i+=12000) console.log("PREVIEW_CHUNK:"+(i/12000)+":"+encoded.slice(i,i+12000));'
+        env:
+          SITE: ${{ steps.current.outputs.site }}
+      - name: Save the isolated Worker package for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: globalgov-preview-worker
+          path: ${{ runner.temp }}/globalgov-preview-worker/
+          if-no-files-found: error
+          retention-days: 3
       - name: Save an unpublished preview for review
         uses: actions/upload-artifact@v4
         with:
           name: globalgov-unpublished-preview
-          path: dist/
+          path: ${{ steps.current.outputs.site }}/
           retention-days: 3
+
+  restore-drill:
+    needs: live-source-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          name: globalgov-public-checkpoint
+          path: ${{ runner.temp }}/globalgov-checkpoint
+      - name: Restore and validate the checkpoint on a separate runner
+        run: |
+          node scripts/checkpoint.mjs restore "$RUNNER_TEMP/recovered-state" "$RUNNER_TEMP/globalgov-checkpoint"
+          node --input-type=module <<'NODE'
+          import { currentGeneration } from './src/refresh.mjs';
+          import { DatabaseSync } from 'node:sqlite';
+          import { join } from 'node:path';
+          const current = currentGeneration(join(process.env.RUNNER_TEMP, 'recovered-state'));
+          if (!current || current.rowCount < 1) throw new Error('Recovery produced no accepted catalogue.');
+          const db = new DatabaseSync(current.database, { readOnly: true });
+          try {
+            if (db.prepare('SELECT count(*) AS n FROM collection_runs').get().n < 1) throw new Error('Recovery lost source history.');
+          } finally { db.close(); }
+          console.log(`Restored ${current.rowCount} accepted opportunities; source version ${current.sourceVersion}.`);
+          NODE

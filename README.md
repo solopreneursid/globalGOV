@@ -1,6 +1,6 @@
 # globalGOV
 
-A fresh start for an independent public-sector career intelligence platform. The goal is to help people discover opportunities, understand publicly available requirements and take the next step through official channels. See [the architecture](docs/ARCHITECTURE.md), [source registry](docs/SOURCES.md), and [market validation protocol](docs/VALIDATION.md).
+A fresh start for an independent public-sector career intelligence platform. The goal is to help people discover opportunities, understand publicly available requirements and take the next step through official channels. See [the architecture](docs/ARCHITECTURE.md), [source registry](docs/SOURCES.md), [NYC pilot](docs/NYC-PILOT.md), [market decision](docs/MARKET-DECISION.md), and [release status](docs/RELEASE-STATUS.md).
 
 This branch replaces the former application source. It is an early, limited implementation, not a complete global service. Isolated collections of the NYC Jobs public dataset have succeeded, but intermittent source failures have also occurred; sustained operation, production deployment, market priority and user outcomes remain unverified. People can search, optionally rank results using private preferences, find upcoming source dates, inspect attributed evidence, make their own requirements assessments, and maintain a browser-only application list. Newer accepted snapshots can highlight observed changes since a saved item was last reviewed. No private application status is retrieved from government sites. The application does not determine eligibility or guarantee that a listing is open.
 
@@ -58,6 +58,18 @@ npm run checkpoint -- restore var/recovery-test var/checkpoints/nyc-2026-12-01
 Pass the `site` path printed by the restore command to `npm run serve --` to inspect it. Restore verifies the copied database hash, SQLite integrity, source observation and record counts; rebuilds the site; verifies every detail; and only then creates the local current-generation pointer. It refuses to replace existing state. A checksum detects accidental corruption but does not authenticate who created a checkpoint; accept backups only from a trusted location. A checkpoint database is limited to 256 MiB. Incomplete exports or corrupted files must be investigated rather than bypassed.
 
 This is a recovery and handoff mechanism, not an off-host backup service. It does not schedule collections, transfer files, update the hosted preview, synchronize browser data, or prove a backup can be recovered on a different provider. Schedule, retention, protected storage and periodic independent restore drills still need an operational home and verification.
+
+## Prepare a safe refresh candidate
+
+The candidate cycle starts from a verified checkpoint, collects a new source observation, builds a site, exports a fresh checkpoint and rehearses a restore. It creates a new directory and never publishes to the hosted preview:
+
+```sh
+npm run prepare:refresh -- --previous var/checkpoints/nyc-2026-12-01 var/candidates/cycle-1
+```
+
+For the first ever observation only, explicitly use `--bootstrap` and a new output directory. A failure removes the incomplete candidate and leaves the previous checkpoint untouched. The candidate contains public source data only, and the printed `site` and `checkpoint` paths must be transferred by an approved operation before the ephemeral runner disappears.
+
+The draft contains `.github/workflows/rebuild-refresh.yml`, a once-daily **candidate-generation** workflow with a 32 MiB database limit, a seven-day checkpoint artifact and explicit bootstrap. It is dormant: GitHub's scheduled workflows run from the default branch, and scheduled jobs also require `GLOBALGOV_REFRESH_ENABLED=true`. It does not publish the preview. Before activation, assess shared-account artifact storage and retention, arrange durable independent backups and restore drills, configure an isolated staging publisher with narrowly scoped credentials, and verify the complete workflow. The three-day artifacts used in pull-request CI are recovery tests, not durable backups.
 
 ## Prepare an isolated hosted preview
 
