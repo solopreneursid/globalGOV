@@ -31,6 +31,10 @@ jobs:
         run: npm run collect:nyc
       - name: Build an unpublished catalogue
         run: npm run build
+      - name: Verify the isolated Worker preview package
+        run: |
+          node scripts/build-preview-worker.mjs dist "$RUNNER_TEMP/globalgov-preview-worker" --text-assets
+          node --input-type=module -e 'import { readFileSync } from "node:fs"; import { gzipSync } from "node:zlib"; import { join } from "node:path"; const root = process.env.RUNNER_TEMP; const bytes = readFileSync(join(root,"globalgov-preview-worker","preview-assets.mjs")); console.log("Preview asset module: " + bytes.length + " bytes; gzip estimate: " + gzipSync(bytes).length + " bytes.");'
       - name: Save an unpublished preview for review
         uses: actions/upload-artifact@v4
         with:
