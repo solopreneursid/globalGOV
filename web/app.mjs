@@ -163,7 +163,6 @@ for (const name of ['country','deadline','view']) $(`#${name}`).addEventListener
 $('#reset').addEventListener('click',resetFilters);
 $('#more').addEventListener('click',()=>{shown+=PAGE;render();});
 $('#show-saved').addEventListener('click',()=>{resetFilters();$('#view').value='saved';render();$('#main').scrollIntoView({behavior:'smooth'});});
-document.querySelector('a[href="#my-list"]').addEventListener('click',()=>{});
 
 async function init() {
   try {
