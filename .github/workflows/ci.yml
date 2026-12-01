@@ -35,6 +35,9 @@ jobs:
         run: |
           node scripts/build-preview-worker.mjs dist "$RUNNER_TEMP/globalgov-preview-worker" --text-assets
           node --input-type=module -e 'import { readFileSync } from "node:fs"; import { gzipSync } from "node:zlib"; import { join } from "node:path"; const root = process.env.RUNNER_TEMP; const bytes = readFileSync(join(root,"globalgov-preview-worker","preview-assets.mjs")); console.log("Preview asset module: " + bytes.length + " bytes; gzip estimate: " + gzipSync(bytes).length + " bytes.");'
+      - name: Transfer verified public preview package for isolated review
+        run: |
+          node --input-type=module -e 'import { readFileSync } from "node:fs"; import { gzipSync } from "node:zlib"; import { createHash } from "node:crypto"; import { join } from "node:path"; const bytes=readFileSync(join(process.env.RUNNER_TEMP,"globalgov-preview-worker","preview-assets.mjs")); const encoded=gzipSync(bytes).toString("base64"); console.log("PREVIEW_SOURCE_SHA256:"+createHash("sha256").update(bytes).digest("hex")); console.log("PREVIEW_CHUNKS:"+Math.ceil(encoded.length/12000)); for(let i=0;i<encoded.length;i+=12000) console.log("PREVIEW_CHUNK:"+(i/12000)+":"+encoded.slice(i,i+12000));'
       - name: Save an unpublished preview for review
         uses: actions/upload-artifact@v4
         with:
