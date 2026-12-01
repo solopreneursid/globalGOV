@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { openStore, saveSnapshot, exportCatalogue } from '../src/store.mjs';
 import { SOURCE, snapshotRows } from '../src/domain.mjs';
 const row=(id,title='Analyst')=>({job_id:String(id),posting_type:'External',business_title:title,agency:'CITY'});
@@ -12,10 +15,27 @@ test('reconciliation records changes and absence without calling them cancellati
     const output=exportCatalogue(db,'2026-12-02T12:00:00.000Z');
     assert.deepEqual(output.opportunities.map(x=>x.reference),['1','3']);
     assert.equal(output.opportunities[0].observations[0].type,'changed');
+    assert.deepEqual(output.opportunities[0].observations[0].changedFields,['role']);
+    const revisions=db.prepare("SELECT content_json FROM opportunity_revisions WHERE opportunity_id='nyc-jobs:1' ORDER BY run_id").all().map(x=>JSON.parse(x.content_json).title);
+    assert.deepEqual(revisions,['Analyst','Senior Analyst']);
     assert.equal(db.prepare("SELECT event_type FROM observed_events WHERE opportunity_id='nyc-jobs:2' ORDER BY id DESC LIMIT 1").get().event_type,'not_seen');
     saveSnapshot(db,snapshot([row(1,'Senior Analyst'),row(2)],'2026-12-03T12:00:00.000Z','2026-12-03T00:00:00.000Z'));
     assert.equal(exportCatalogue(db).opportunities.find(x=>x.reference==='2').observations[0].type,'returned');
   } finally {db.close();}
+});
+
+test('existing snapshots gain a baseline revision without inventing old events',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'globalgov-migration-'));
+  const path=join(dir,'store.sqlite');
+  let db=openStore(path);
+  try {
+    saveSnapshot(db,snapshot([row(1)]));
+    db.exec('DELETE FROM opportunity_revisions');
+    db.close();
+    db=openStore(path);
+    assert.equal(db.prepare('SELECT count(*) AS n FROM opportunity_revisions').get().n,1);
+    assert.equal(db.prepare('SELECT count(*) AS n FROM observed_events').get().n,1);
+  } finally {db.close();rmSync(dir,{recursive:true,force:true});}
 });
 test('a suspicious source drop rolls back all state until explicitly investigated',()=>{
   const db=openStore(':memory:');

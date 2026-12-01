@@ -21,15 +21,24 @@
   <h1>Find work that <em>serves.</em></h1>
   <p class="hero-text">Explore opportunities, understand what to check, and take your next step with confidence.</p>
   <form id="search-form" class="search-box" role="search">
-    <label class="sr-only" for="search">Search by role, agency, skill or place</label>
+    <label class="sr-only" for="search">Search by role, agency, category or place</label>
     <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m16 16 4.5 4.5"></path></svg>
-    <input id="search" type="search" placeholder="Role, agency, skill or place" autocomplete="off">
+    <input id="search" type="search" placeholder="Role, agency, category or place" autocomplete="off">
     <button type="submit">Explore</button>
   </form>
   <p class="hero-note">Free to explore. Always check details with the official source.</p>
 </div><div class="hero-art" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="orbital-core"><span>work with</span><strong>purpose.</strong></div><div class="art-badge badge-one"><span>✳</span> Find your path</div><div class="art-badge badge-two"><span>✓</span> Go to the source</div></div></div></section>
 <section id="main" class="workspace shell" tabindex="-1">
   <div class="section-heading"><div><p class="section-kicker">YOUR NEXT STEP</p><h2>Explore opportunities</h2><p>Clear information to help you decide where to look next.</p></div><button id="reset" class="text-button" type="button">Clear filters</button></div>
+  <details class="preference-panel"><summary>Personalize your results <span>Optional · stays on this device</span></summary>
+    <p>Move matching roles nearer the top. This does not check eligibility or hide other opportunities.</p>
+    <form id="preferences-form" class="preference-form">
+      <label>Roles or interests <input id="interests" maxlength="200" placeholder="For example: analyst, health"></label>
+      <label>Preferred place <input id="preferred-location" maxlength="100" placeholder="For example: Brooklyn"></label>
+      <label>Working pattern <select id="preferred-employment"><option value="">Any pattern</option><option value="Full-time">Full-time</option><option value="Part-time">Part-time</option></select></label>
+      <div class="preference-actions"><button class="secondary" type="submit">Save preferences</button><button id="clear-preferences" class="text-button" type="button">Clear preferences</button></div>
+    </form><p id="preference-status" class="preference-status" aria-live="polite"></p>
+  </details>
   <div class="filter-bar" aria-label="Filter opportunities"><label>Location <select id="country"><option value="">All available locations</option></select></label><label>Deadline <select id="deadline"><option value="">Any deadline</option><option value="known">Date provided</option><option value="unknown">Date not provided</option></select></label><label>View <select id="view"><option value="all">All opportunities</option><option value="saved">My saved opportunities</option></select></label></div>
   <div class="results-top"><p id="result-count" aria-live="polite">Loading opportunities…</p><p id="source-summary">Checking sources…</p></div>
   <div class="content-layout"><div><div id="results" class="results" aria-live="polite"></div><button id="more" class="secondary more" type="button" hidden>Show more opportunities</button></div>

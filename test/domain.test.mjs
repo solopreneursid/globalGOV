@@ -31,3 +31,9 @@ test('duplicate identities cannot silently replace conflicting evidence',()=>{
   assert.equal(result.rows[0].reference,'43');
   assert.throws(()=>snapshotRows([]),/No unambiguous/);
 });
+test('conflicts after an excerpt boundary are not hidden by truncation',()=>{
+  const prefix='x'.repeat(8000);
+  const result=snapshotRows([{...record,minimum_qual_requirements:prefix+'A'},{...record,minimum_qual_requirements:prefix+'B'},{...record,job_id:'43'}]);
+  assert.deepEqual(result.quarantined,['nyc-jobs:42']);
+  assert.equal(result.rows[0].reference,'43');
+});

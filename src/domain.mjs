@@ -69,17 +69,21 @@ export function normalizeNYC(row) {
 
 export function snapshotRows(rows) {
   const unique = new Map();
+  const fullTextDigests = new Map();
   const conflicted = new Set();
   for (const row of rows) {
     const item = normalizeNYC(row);
     if (conflicted.has(item.id)) continue;
     const previous = unique.get(item.id);
-    if (previous && previous.contentHash !== item.contentHash) {
+    const fullTextDigest = digest([row.minimum_qual_requirements ?? null, row.residency_requirement ?? null, row.job_description ?? null, row.to_apply ?? null]);
+    if (previous && (previous.contentHash !== item.contentHash || fullTextDigests.get(item.id) !== fullTextDigest)) {
       unique.delete(item.id);
+      fullTextDigests.delete(item.id);
       conflicted.add(item.id);
       continue;
     }
     unique.set(item.id, item);
+    fullTextDigests.set(item.id, fullTextDigest);
   }
   if (!unique.size) throw new Error('No unambiguous external records in the source snapshot; the previous snapshot was retained.');
   return { rows:[...unique.values()].sort((a,b) => a.id.localeCompare(b.id)), quarantined:[...conflicted].sort() };

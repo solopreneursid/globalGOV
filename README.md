@@ -2,7 +2,7 @@
 
 A fresh start for an independent public-sector career intelligence platform. The goal is to help people discover opportunities, understand publicly available requirements and take the next step through official channels. See [the architecture](docs/ARCHITECTURE.md), [source registry](docs/SOURCES.md), and [market validation protocol](docs/VALIDATION.md).
 
-This branch replaces the former application source. It is an early, limited implementation, not a complete global service. The proposed initial source is the NYC Jobs public dataset; no live dataset, production deployment, market priority or user outcome is claimed until independently verified. Search, date display, source evidence, observed dataset changes, user-entered requirements checks and a private browser-only application list are implemented. No private application status is retrieved from government sites. Nothing here guarantees eligibility or that a listing is open.
+This branch replaces the former application source. It is an early, limited implementation, not a complete global service. An isolated collection of the NYC Jobs public dataset succeeded once; sustained operation, production deployment, market priority and user outcomes remain unverified. People can search, optionally rank results using private preferences, inspect attributed source evidence, make their own requirements assessments, and maintain a browser-only application list. Newer accepted snapshots can highlight observed changes since a saved item was last reviewed. No private application status is retrieved from government sites. The application does not determine eligibility or guarantee that a listing is open.
 
 ## Run locally
 
@@ -14,7 +14,7 @@ npm run build
 npm run serve
 ```
 
-Open `http://127.0.0.1:4173`. With no successful source collection the catalogue is intentionally empty. `dist/` is a disposable static build; `var/` contains the SQLite collection database and is excluded from Git. The app makes no calls to the source from the user's browser and stores personal notes only in that browser. Clearing browser storage can erase those notes.
+Open `http://127.0.0.1:4173`. With no successful source collection the catalogue is intentionally empty. `dist/` is a disposable static build; `var/` contains the SQLite collection database and is excluded from Git. The browser loads a compact search index, then requests the relevant public notice details only when an opportunity is opened. Preferences, saved items, assessments and notes stay in that browser; clearing browser storage can erase them. No profile or notes are sent to the source or included in the public catalogue.
 
 ## Collect from the candidate source
 
@@ -23,7 +23,7 @@ npm run collect:nyc
 npm run build
 ```
 
-This makes bounded HTTPS requests to the official dataset and requires network access. The job is not scheduled automatically. It records source and observation dates separately and accepts only a complete, version-stable external-posting snapshot. It withholds references with conflicting source records, rejects a snapshot with no unambiguous records, and rejects a drop greater than 50% from a previous set of 20 or more postings, preserving the accepted data on failures. Investigate an exceptional drop first; `node src/cli.mjs collect-nyc --allow-large-drop` explicitly accepts a nonempty large drop after investigation. Source retention is an observation rather than proof a job is open or closed. The source's own update cadence and data quality remain limits.
+This makes bounded HTTPS requests to the official dataset and requires network access. The job is not scheduled automatically, and there are no push notifications. It records source and observation dates separately and accepts only a complete, version-stable external-posting snapshot. It withholds references with conflicting source records, rejects a snapshot with no unambiguous records, and rejects a drop greater than 50% from a previous set of 20 or more postings, preserving the accepted data on failures. Investigate an exceptional drop first; `node src/cli.mjs collect-nyc --allow-large-drop` explicitly accepts a nonempty large drop after investigation. Source retention is an observation rather than proof a job is open or closed. Long source text is stored as a bounded excerpt, so changes beyond an excerpt may not be detected; the original source remains the final reference. The source's own update cadence and data quality remain limits.
 
 ## Backup and migration
 

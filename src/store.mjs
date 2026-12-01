@@ -2,6 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { digest, SOURCE } from './domain.mjs';
+import { changedSourceGroups } from './changes.mjs';
 
 export function openStore(path) {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
@@ -12,8 +13,13 @@ export function openStore(path) {
     CREATE TABLE IF NOT EXISTS opportunities (id TEXT PRIMARY KEY, source_id TEXT NOT NULL REFERENCES sources(id), reference TEXT NOT NULL, content_json TEXT NOT NULL, content_hash TEXT NOT NULL, first_seen_at TEXT NOT NULL, last_seen_at TEXT NOT NULL, present INTEGER NOT NULL CHECK(present IN(0,1)), UNIQUE(source_id,reference));
     CREATE TABLE IF NOT EXISTS evidence (opportunity_id TEXT PRIMARY KEY REFERENCES opportunities(id), run_id INTEGER NOT NULL REFERENCES collection_runs(id), source_url TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS observed_events (id INTEGER PRIMARY KEY, opportunity_id TEXT NOT NULL REFERENCES opportunities(id), run_id INTEGER NOT NULL REFERENCES collection_runs(id), event_type TEXT NOT NULL CHECK(event_type IN('first_seen','changed','not_seen','returned','conflicted')), observed_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS opportunity_revisions (opportunity_id TEXT NOT NULL REFERENCES opportunities(id), run_id INTEGER NOT NULL REFERENCES collection_runs(id), content_hash TEXT NOT NULL, content_json TEXT NOT NULL, PRIMARY KEY(opportunity_id,run_id));
+    CREATE TABLE IF NOT EXISTS observed_event_changes (event_id INTEGER NOT NULL REFERENCES observed_events(id), field_group TEXT NOT NULL, PRIMARY KEY(event_id,field_group));
     CREATE INDEX IF NOT EXISTS events_by_opportunity ON observed_events(opportunity_id, id DESC);
-    CREATE INDEX IF NOT EXISTS opportunities_source_present ON opportunities(source_id,present);`);
+    CREATE INDEX IF NOT EXISTS opportunities_source_present ON opportunities(source_id,present);
+    INSERT OR IGNORE INTO opportunity_revisions (opportunity_id,run_id,content_hash,content_json)
+      SELECT o.id,e.run_id,o.content_hash,o.content_json FROM opportunities o JOIN evidence e ON e.opportunity_id=o.id
+      WHERE NOT EXISTS (SELECT 1 FROM opportunity_revisions r WHERE r.opportunity_id=o.id);`);
   return db;
 }
 
@@ -38,17 +44,25 @@ export function saveSnapshot(db, snapshot, { allowLargeDrop = false } = {}) {
     db.prepare(`INSERT INTO sources (id,name,publisher,dataset_url,rights_url) VALUES (?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,publisher=excluded.publisher,dataset_url=excluded.dataset_url,rights_url=excluded.rights_url`).run(SOURCE.id,SOURCE.name,SOURCE.publisher,SOURCE.dataset,SOURCE.rights);
     const result = db.prepare('INSERT INTO collection_runs (source_id,started_at,observed_at,source_version,row_count,quarantined_count,content_hash) VALUES (?,?,?,?,?,?,?)').run(SOURCE.id,snapshot.startedAt,snapshot.observedAt,snapshot.sourceVersion,snapshot.rows.length,quarantined.size,hash);
     const runId = result.lastInsertRowid;
-    const old = db.prepare('SELECT content_hash,present FROM opportunities WHERE id=?');
+    const old = db.prepare('SELECT content_hash,content_json,present FROM opportunities WHERE id=?');
     const insert = db.prepare(`INSERT INTO opportunities (id,source_id,reference,content_json,content_hash,first_seen_at,last_seen_at,present) VALUES (?,?,?,?,?,?,?,1)
       ON CONFLICT(id) DO UPDATE SET content_json=excluded.content_json,content_hash=excluded.content_hash,last_seen_at=excluded.last_seen_at,present=1`);
     const evidence = db.prepare(`INSERT INTO evidence (opportunity_id,run_id,source_url) VALUES (?,?,?) ON CONFLICT(opportunity_id) DO UPDATE SET run_id=excluded.run_id,source_url=excluded.source_url`);
     const event = db.prepare('INSERT INTO observed_events (opportunity_id,run_id,event_type,observed_at) VALUES (?,?,?,?)');
+    const revision = db.prepare('INSERT INTO opportunity_revisions (opportunity_id,run_id,content_hash,content_json) VALUES (?,?,?,?)');
+    const changedField = db.prepare('INSERT INTO observed_event_changes (event_id,field_group) VALUES (?,?)');
     for (const row of snapshot.rows) {
       const previousRow = old.get(row.id);
       insert.run(row.id,SOURCE.id,row.reference,JSON.stringify(row),row.contentHash,snapshot.observedAt,snapshot.observedAt);
       evidence.run(row.id,runId,row.evidenceUrl);
       const type = !previousRow ? 'first_seen' : !previousRow.present ? 'returned' : previousRow.content_hash !== row.contentHash ? 'changed' : null;
-      if (type) event.run(row.id,runId,type,snapshot.observedAt);
+      if (type) {
+        const recorded = event.run(row.id,runId,type,snapshot.observedAt);
+        if (previousRow && previousRow.content_hash !== row.contentHash) {
+          for (const group of changedSourceGroups(JSON.parse(previousRow.content_json), row)) changedField.run(recorded.lastInsertRowid,group);
+        }
+      }
+      if (!previousRow || previousRow.content_hash !== row.contentHash) revision.run(row.id,runId,row.contentHash,JSON.stringify(row));
     }
     const active = db.prepare('SELECT id FROM opportunities WHERE source_id=? AND present=1').all(SOURCE.id);
     const deactivate = db.prepare('UPDATE opportunities SET present=0 WHERE id=?');
@@ -61,10 +75,11 @@ export function saveSnapshot(db, snapshot, { allowLargeDrop = false } = {}) {
 export function exportCatalogue(db, generatedAt = new Date().toISOString()) {
   const run = db.prepare('SELECT observed_at,source_version,row_count,quarantined_count,content_hash FROM collection_runs WHERE source_id=? ORDER BY id DESC LIMIT 1').get(SOURCE.id);
   if (!run) return emptyCatalogue(generatedAt);
-  const events = db.prepare('SELECT event_type,observed_at FROM observed_events WHERE opportunity_id=? ORDER BY id DESC LIMIT 8');
+  const events = db.prepare('SELECT id,event_type,observed_at FROM observed_events WHERE opportunity_id=? ORDER BY id DESC LIMIT 8');
+  const fields = db.prepare('SELECT field_group FROM observed_event_changes WHERE event_id=? ORDER BY field_group');
   const rows = db.prepare('SELECT id,content_json,first_seen_at,last_seen_at FROM opportunities WHERE source_id=? AND present=1 ORDER BY id').all(SOURCE.id);
   return { schemaVersion: 1, generatedAt, sources: [{ ...SOURCE, observedAt:run.observed_at, sourceVersion:run.source_version, rowCount:run.row_count, quarantinedCount:run.quarantined_count, contentHash:run.content_hash }],
     opportunities: rows.map(row => ({ ...JSON.parse(row.content_json), firstSeenAt:row.first_seen_at, lastSeenAt:row.last_seen_at,
-      observations: events.all(row.id).map(e => ({ type:e.event_type, observedAt:e.observed_at })) })) };
+      observations: events.all(row.id).map(e => ({ type:e.event_type, observedAt:e.observed_at, changedFields:fields.all(e.id).map(f => f.field_group) })) })) };
 }
 export function emptyCatalogue(generatedAt = new Date().toISOString()) { return { schemaVersion:1,generatedAt,sources:[],opportunities:[] }; }
