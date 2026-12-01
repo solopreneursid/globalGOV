@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { exportCheckpoint, restoreCheckpoint } from '../src/checkpoint.mjs';
@@ -27,9 +27,11 @@ test('a portable checkpoint restores a validated site and preserves history for 
   const previous = await populated(source);
   const backup = await exportCheckpoint({ stateDir: source, destination: checkpoint });
   assert.equal(backup.rowCount, 2);
+  assert.deepEqual(readdirSync(checkpoint).sort(), ['globalgov.sqlite', 'manifest.json']);
   const recovery = await restoreCheckpoint({ stateDir: restored, checkpointDir: checkpoint });
   assert.equal(recovery.sourceVersion, previous.sourceVersion);
   assert.equal(currentGeneration(restored).generation, recovery.generation);
+  assert.equal(readdirSync(join(restored, 'generations', recovery.generation)).some(name => name.startsWith('checkpoint.sqlite')), false);
   const catalogue = JSON.parse(readFileSync(join(recovery.site, 'catalogue.json'), 'utf8'));
   assert.equal(catalogue.opportunities.find(item => item.reference === '1').title, 'Senior Analyst');
   const next = await refreshNYC({ stateDir: restored, collect: async () => snapshot([row(1, 'Principal Analyst'), row(3)], 3) });

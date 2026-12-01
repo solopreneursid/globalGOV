@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { constants, copyFileSync, createReadStream, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { constants, copyFileSync, createReadStream, existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { buildSite } from '../scripts/build.mjs';
 import { copyDatabase, currentGeneration, verifySite, withRefreshLock } from './refresh.mjs';
@@ -22,6 +22,19 @@ async function databaseHash(path) {
     hash.update(chunk);
   }
   return hash.digest('hex');
+}
+
+function removeEmptySidecars(database) {
+  const wal = `${database}-wal`, sharedMemory = `${database}-shm`;
+  if (existsSync(wal)) {
+    const stat = lstatSync(wal);
+    if (!stat.isFile() || stat.size !== 0) throw new Error('Checkpoint requires additional SQLite journal data.');
+    rmSync(wal);
+  }
+  if (existsSync(sharedMemory)) {
+    if (!lstatSync(sharedMemory).isFile()) throw new Error('Checkpoint has invalid SQLite shared memory.');
+    rmSync(sharedMemory);
+  }
 }
 
 function readManifest(directory) {
@@ -60,6 +73,7 @@ export async function exportCheckpoint({ stateDir, destination } = {}) {
     try {
       const database = join(target, 'globalgov.sqlite');
       await copyDatabase(current.database, database, current);
+      removeEmptySidecars(database);
       const manifest = {
         format: 'globalgov-nyc-checkpoint', schemaVersion: 1,
         createdAt: new Date().toISOString(), sourceVersion: current.sourceVersion,
@@ -99,6 +113,7 @@ export async function restoreCheckpoint({ stateDir, checkpointDir, build = build
       if (await databaseHash(inputCopy) !== manifest.databaseSha256) throw new Error('Checkpoint database hash does not match its manifest.');
       const dbPath = join(stage, 'globalgov.sqlite');
       await copyDatabase(inputCopy, dbPath, manifest);
+      removeEmptySidecars(inputCopy);
       rmSync(inputCopy);
       const site = join(stage, 'site');
       await build({ dbPath, outDir: site });
