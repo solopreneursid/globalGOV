@@ -2,6 +2,8 @@
 
 Information reviewed: 2026-12-02. “Opened” means the research service retrieved page content; “index-only” means an official search result was readable but a direct open failed. This is not a live health check or independent policy review. Check the official page for current conditions.
 
+The Mexico national employment link was replaced with a directly opened National Employment Service page on 2026-12-02. Its source ID is unchanged; an old monitoring baseline for the previous URL must not be reused.
+
 | Country | Scope | Source | Official agency | Language | Retrieval |
 | --- | --- | --- | --- | --- | --- |
 | Australia | National | [au-income](https://www.servicesaustralia.gov.au/getting-payment-when-youre-recently-unemployed?context=60064) | Services Australia | English | opened |
@@ -28,7 +30,7 @@ Information reviewed: 2026-12-02. “Opened” means the research service retrie
 | Indonesia | National | [id-jkp](https://www.bpjsketenagakerjaan.go.id/jaminan-kehilangan-pekerjaan.html) | BPJS Ketenagakerjaan | Indonesian | opened |
 | Japan | National | [jp-insurance](https://www.hellowork.mhlw.go.jp/help/question05.html) | Ministry of Health, Labour and Welfare · Hello Work | Japanese | opened |
 | Japan | Tokyo | [jp-tokyo-languages](https://jsite.mhlw.go.jp/tokyo-roudoukyoku/newpage_00649.html) | Tokyo Labour Bureau | Japanese with multilingual documents | opened |
-| Mexico | National | [mx-work](https://www.gob.mx/stps/es/acciones-y-programas/servicio-nacional-de-empleo-99031) | Secretariat of Labour and Social Welfare | Spanish | index-only |
+| Mexico | National | [mx-work](https://empleo.gob.mx/static/servicios-intermediacion-laboral.html) | National Employment Service · Mexico | Spanish | opened |
 | Mexico | Mexico City | [mx-cdmx-ui](https://www.trabajo.cdmx.gob.mx/programa_sociales_y_servicios/seguro-de-desempleo) | Mexico City Secretariat of Labour | Spanish | index-only |
 | Nigeria | National | [ng-nelex](https://labour.gov.ng/national-electronic-labour-exchange-nelex/) | Federal Ministry of Labour and Employment | English | index-only |
 | Pakistan | National | [pk-next](https://jobs.gov.pk/) | Government of Pakistan | English | opened |

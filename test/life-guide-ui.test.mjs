@@ -62,3 +62,17 @@ test('unreadable saved data remains untouched while the guide works for the curr
   assert.equal(values.get(STORAGE_KEY),'{not valid json');
   assert.equal(writes(),0);
 });
+
+test('inaccessible official pages remain visibly identified in the guide',async t=>{
+  const {nodes,handlers}=await setup(t);
+  const warnings=()=>{
+    const found=[];
+    const visit=node=>{if(!node || typeof node!=='object')return;if(node.className==='source-unverified')found.push(node.textContent);for(const child of node.children ?? [])visit(child);};
+    visit(nodes.get('plan-results'));return found;
+  };
+  nodes.get('country').value='us';handlers.get('country:change')();
+  nodes.get('region').value='fl';handlers.get('region:change')();
+  assert.deepEqual(warnings(),['Page access not verified']);
+  nodes.get('country').value='mx';handlers.get('country:change')();
+  assert.deepEqual(warnings(),[]);
+});

@@ -82,7 +82,7 @@ function nodeForItem(item, local) {
   meta.append(el('strong', local ? 'REGIONAL' : 'NATIONAL'), el('span', item.agency), el('span', `Official page: ${item.language}`));
   const review = reviewStatus(item.reviewedOn);
   meta.append(el('span', review === 'review-due' ? `Review due · source information checked ${item.reviewedOn}` : review === 'unknown' ? 'Review date unavailable' : `Source information checked ${item.reviewedOn}`));
-  if (item.retrieval === 'index-only') meta.append(el('span', 'Page access not verified'));
+  if (item.retrieval === 'index-only') meta.append(el('span', 'Page access not verified', 'source-unverified'));
   article.append(meta);
   const details = el('details', '', 'action-steps');
   details.append(el('summary', 'Suggested steps'));

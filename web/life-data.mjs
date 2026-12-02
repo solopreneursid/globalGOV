@@ -2,7 +2,7 @@
 // These records do not determine eligibility or claim complete local coverage.
 export const REVIEWED_ON = '2026-12-02';
 export const TOPICS = Object.freeze({ income: 'Income support', essentials: 'Health & essentials', work: 'Finding work' });
-const INDEX_ONLY = new Set(['us-fl-ui','us-ma-ui','ca-on-work','ca-on-help','in-tn-work','fr-unemployment','mx-work','mx-cdmx-ui','ng-nelex']);
+const INDEX_ONLY = new Set(['us-fl-ui','us-ma-ui','ca-on-work','ca-on-help','in-tn-work','fr-unemployment','mx-cdmx-ui','ng-nelex']);
 
 const source = (id, title, description, url, agency, topic, language = 'English', regions = null) => ({ id, title, description, url, agency, topic, language, regions, reviewedOn: REVIEWED_ON, retrieval: INDEX_ONLY.has(id) ? 'index-only' : 'opened' });
 const region = (id, name, sources) => ({ id, name, sources });
@@ -114,7 +114,7 @@ export const COUNTRIES = [
   },
   {
     id: 'mx', name: 'Mexico', regionLabel: 'State or federal entity', regionHint: 'National employment services and Mexico City programs have different conditions.',
-    sources: [source('mx-work', 'Explore national job-search support', 'Read about the National Employment Service and its support for jobseekers.', 'https://www.gob.mx/stps/es/acciones-y-programas/servicio-nacional-de-empleo-99031', 'Secretariat of Labour and Social Welfare', 'work', 'Spanish')],
+    sources: [source('mx-work', 'Explore national job-search support', 'Read about the National Employment Service and its support for jobseekers.', 'https://empleo.gob.mx/static/servicios-intermediacion-laboral.html', 'National Employment Service · Mexico', 'work', 'Spanish')],
     regions: [region('cdmx', 'Mexico City', [source('mx-cdmx-ui', 'Explore Mexico City unemployment support', 'Review the city program and its current conditions.', 'https://www.trabajo.cdmx.gob.mx/programa_sociales_y_servicios/seguro-de-desempleo', 'Mexico City Secretariat of Labour', 'income', 'Spanish')])],
   },
   {

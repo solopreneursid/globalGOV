@@ -28,5 +28,7 @@ The manual source checker compares a single known source's bounded response with
 
 Run `npm test` and `npm run build`. The tests cover location scoping, UK nation boundaries, topic filters, browser-local state, source-check failure paths, checkpoint compatibility, and simulated preview verification and rollback. Real-device mobile accessibility, policy-content review, live source-check permissions, a hosted deployment, and a real cloud rollback remain open. Before any staging release, use the protected environment and complete the independent-backup and publication safeguards in [the automation runbook](AUTOMATION-RUNBOOK.md).
 
+On 2 December 2026, desktop Chrome was used to inspect the guide in embedded viewports of 320, 375, 414 and 768 CSS pixels. Checks covered reflow, selected regional results, checklist persistence, keyboard operation of a checklist, and the visible unverified-source warning. This is not a physical-device test or a complete accessibility audit.
+
 The suggested research test is to ask a small group of real participants to complete equivalent tasks using this guide and the existing official alternatives. Measure task completion, errors, whether help was needed, and source comprehension; do not claim a market result from code tests or fabricated sessions.
 The interface is currently in English; official links may open in other languages. Test whether participants can understand the source language and complete the task in their location before expanding or promoting coverage.

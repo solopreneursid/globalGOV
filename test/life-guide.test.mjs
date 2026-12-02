@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { COUNTRIES, TOPICS, allSources, makePlan, reviewStatus, stepsForSource } from '../web/life-data.mjs';
 import { emptyState, parseState, encodeState } from '../web/life-state.mjs';
 import { checkLifeSource } from '../src/life-source-monitor.mjs';
 
-const officialHosts = new Set(['www.usa.gov','www.healthcare.gov','edd.ca.gov','www.mass.gov','www.nj.gov','www.ny.gov','floridajobs.org','ides.illinois.gov','apps.twc.texas.gov','www.canada.ca','www.alberta.ca','news.gov.bc.ca','www.ontario.ca','www.quebec.ca','ncs.gov.in','www.pib.gov.in','www.myscheme.gov.in','yuvaudyogasethu.karnataka.gov.in','www.mahaswayam.gov.in','employmentexchange.tn.gov.in','www.servicesaustralia.gov.au','www.service.nsw.gov.au','www.vic.gov.au','www.gov.uk','www.nidirect.gov.uk','www.mygov.scot','workingwales.gov.wales','www.gov.br','www.francetravail.fr','www.arbeitsagentur.de','www.12333.gov.cn','www.bpjsketenagakerjaan.go.id','www.hellowork.mhlw.go.jp','jsite.mhlw.go.jp','www.gob.mx','www.trabajo.cdmx.gob.mx','labour.gov.ng','jobs.gov.pk','www.gov.za']);
+const officialHosts = new Set(['www.usa.gov','www.healthcare.gov','edd.ca.gov','www.mass.gov','www.nj.gov','www.ny.gov','floridajobs.org','ides.illinois.gov','apps.twc.texas.gov','www.canada.ca','www.alberta.ca','news.gov.bc.ca','www.ontario.ca','www.quebec.ca','ncs.gov.in','www.pib.gov.in','www.myscheme.gov.in','yuvaudyogasethu.karnataka.gov.in','www.mahaswayam.gov.in','employmentexchange.tn.gov.in','www.servicesaustralia.gov.au','www.service.nsw.gov.au','www.vic.gov.au','www.gov.uk','www.nidirect.gov.uk','www.mygov.scot','workingwales.gov.wales','www.gov.br','www.francetravail.fr','www.arbeitsagentur.de','www.12333.gov.cn','www.bpjsketenagakerjaan.go.id','www.hellowork.mhlw.go.jp','jsite.mhlw.go.jp','empleo.gob.mx','www.trabajo.cdmx.gob.mx','labour.gov.ng','jobs.gov.pk','www.gov.za']);
 
 test('curated starting points have unique identities, official HTTPS hosts and valid regional scopes',()=>{
   assert.equal(COUNTRIES.length,15);
@@ -22,6 +23,22 @@ test('curated starting points have unique identities, official HTTPS hosts and v
       assert.equal(stepsForSource(source).length,2);
       assert.equal(reviewStatus(source.reviewedOn,new Date('2026-12-02T12:00:00Z')),'reviewed');
       for(const id of source.regions ?? []) assert.ok(country.regions.some(region=>region.id===id));
+    }
+  }
+});
+
+test('source register matches the links, jurisdictions and retrieval status shown in the guide',()=>{
+  const content=readFileSync(new URL('../docs/LIFE-GUIDE-SOURCES.md',import.meta.url),'utf8');
+  const pattern=/^\| (.*?) \| (.*?) \| \[([^\]]+)\]\((https:\/\/.*?)\) \| (.*?) \| (.*?) \| (.*?) \|$/gm;
+  const rows=[...content.matchAll(pattern)];
+  assert.equal(rows.length,allSources().length);
+  assert.equal(new Set(rows.map(row=>row[3])).size,rows.length);
+  const registry=new Map(rows.map(row=>[row[3],row.slice(1)]));
+  for(const country of COUNTRIES) {
+    const scoped=country.sources.map(item=>[item,item.regions ? item.regions.map(id=>country.regions.find(region=>region.id===id).name).join(', ') : 'National']);
+    const regional=country.regions.flatMap(region=>region.sources.map(item=>[item,region.name]));
+    for(const [item,scope] of [...scoped,...regional]) {
+      assert.deepEqual(registry.get(item.id),[country.name,scope,item.id,item.url,item.agency,item.language,item.retrieval],`source register mismatch: ${item.id}`);
     }
   }
 });
@@ -71,6 +88,7 @@ test('source monitoring requires source-specific review and never changes its ba
   const changed=await checkLifeSource({sourceId:'us-ui',baseline:frozen,policyApproved:true,fetcher:async()=>new Response('new page',{headers:{'content-type':'text/html'}})});
   assert.equal(changed.status,'changed'); assert.equal(frozen.sha256,first.sha256);
   await assert.rejects(checkLifeSource({sourceId:'ca-ei',baseline:frozen,fetcher,policyApproved:true}),/baseline/);
+  await assert.rejects(checkLifeSource({sourceId:'mx-work',baseline:{...first,sourceId:'mx-work',url:'https://www.gob.mx/stps/es/acciones-y-programas/servicio-nacional-de-empleo-99031'},fetcher,policyApproved:true}),/baseline/);
 });
 
 test('source monitor fails closed on errors, unsupported content and oversized pages',async()=>{
