@@ -23,8 +23,9 @@ concurrency:
   cancel-in-progress: false
 jobs:
   candidate:
-    # PRs test the pinned code only. Collection and publication remain opt-in.
-    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && vars.GLOBALGOV_REFRESH_ENABLED == 'true')
+    # The schedule is deliberately disabled even if repository variables exist.
+    # A reviewed change is required after the manual seed and backup succeed.
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -106,13 +107,13 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - name: Download the stored checkpoint for publication validation
-        if: github.event_name != 'pull_request' && vars.GLOBALGOV_STAGING_PUBLISH_ENABLED == 'true'
+        if: false
         uses: actions/download-artifact@v4
         with:
           name: globalgov-refresh-checkpoint
           path: ${{ runner.temp }}/publication-checkpoint
       - name: Select the verified site
-        if: github.event_name != 'pull_request' && vars.GLOBALGOV_STAGING_PUBLISH_ENABLED == 'true'
+        if: false
         run: |
           node --input-type=module <<'NODE' >> "$GITHUB_ENV"
           import { currentGeneration } from './src/refresh.mjs';
@@ -122,16 +123,16 @@ jobs:
           console.log(`GLOBALGOV_SITE=${current.site}`);
           NODE
       - name: Package the isolated preview
-        if: github.event_name != 'pull_request' && vars.GLOBALGOV_STAGING_PUBLISH_ENABLED == 'true'
+        if: false
         run: node scripts/build-preview-worker.mjs "$GLOBALGOV_SITE" "$RUNNER_TEMP/globalgov-preview-worker" --text-assets
       - name: Publish and verify the isolated staging preview
-        if: github.event_name != 'pull_request' && vars.GLOBALGOV_STAGING_PUBLISH_ENABLED == 'true'
+        if: false
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.GLOBALGOV_CF_ACCOUNT_ID }}
           GLOBALGOV_PREVIEW_TOKEN: ${{ secrets.GLOBALGOV_PREVIEW_TOKEN }}
         run: GITHUB_SHA=56cadcf1d43a652d4b8e2b688496db70ba4697ed node scripts/publish-preview.mjs "$RUNNER_TEMP/globalgov-preview-worker" "$RUNNER_TEMP/publication-checkpoint"
       - name: Describe the unpublished result
-        if: github.event_name != 'pull_request' && vars.GLOBALGOV_STAGING_PUBLISH_ENABLED != 'true'
+        if: github.event_name != 'pull_request'
         run: |
           echo 'A verified refresh candidate and checkpoint were created.' >> "$GITHUB_STEP_SUMMARY"
           echo 'Staging publication is disabled; the hosted preview was not updated.' >> "$GITHUB_STEP_SUMMARY"
