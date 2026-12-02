@@ -51,3 +51,11 @@ The Mexico national employment link was replaced with a directly opened National
 | United States | New Jersey | [us-nj-contact](https://www.nj.gov/labor/myunemployment/help/contact-us/) | New Jersey Department of Labor | English | opened |
 | United States | New York | [us-ny-ui](https://www.ny.gov/services/get-unemployment-assistance) | New York State | English | opened |
 | United States | Texas | [us-tx-ui](https://apps.twc.texas.gov/UBS/afbfaq.do) | Texas Workforce Commission | English | opened |
+
+## Preliminary monitoring-policy notes
+
+These observations were made on 2026-12-02 and do not authorize automated monitoring. The manual checker has no shared per-host rate limiter, and the source-specific access review remains incomplete.
+
+- **USAGov (`us-ui`):** [robots.txt](https://www.usa.gov/robots.txt) listed a 10-second crawl delay for the wildcard user agent and did not list `/unemployment-benefits/` among its disallowed paths. USAGov's [copyright guidance](https://www.usa.gov/government-copyright) notes that some material on federal websites has separate restrictions. Recheck both policies and the exact source before any recurring access.
+- **New Jersey sources:** the state's [general use policy](https://www.nj.gov/nj/legal.shtml) discusses public use of state information while warning that individual departments or materials may impose additional restrictions. The research service could not open `https://www.nj.gov/robots.txt`; department-specific terms and automated access remain unverified.
+- **Mexico (`mx-work`):** the research service could not open `https://empleo.gob.mx/robots.txt`; automated access and source-specific terms remain unverified.
