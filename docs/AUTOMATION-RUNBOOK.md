@@ -1,0 +1,22 @@
+# Staging refresh setup and recovery
+
+The NYC preview remains a dated snapshot. Scheduled collection and automatic publication are disabled. The latest retained public-source checkpoint can be restored independently; participant notes and saved job lists are browser-local and are not in it. A daily independent-retention check is configured, but its retention of a new checkpoint has not yet been observed.
+
+## Before a staging rehearsal
+
+1. Confirm the current accepted checkpoint and that its GitHub artifact has not expired. The last accepted run is [46818802154](https://github.com/solopreneursid/globalGOV/actions/runs/46818802154); its artifact expires on 9 December 2026 at 05:40 UTC. An independently restored copy is retained outside the runner. If the artifact has expired, stop and plan a verified recovery; do not start from an empty database.
+2. Check the latest [rebuild refresh workflow](https://github.com/solopreneursid/globalGOV/actions/workflows/rebuild-refresh.yml) and source reliability. A later manual continuation, [46857047266](https://github.com/solopreneursid/globalGOV/actions/runs/46857047266), timed out and did not replace that checkpoint. Confirm the daily independent-retention check has actually saved and restored a subsequent successful checkpoint before relying on it.
+3. Review shared GitHub Actions artifact storage and any account spending limits. The checkpoint database is capped at 32 MiB and its GitHub artifact lasts seven days; account-wide storage is shared. Do not enable a recurring workload until the owner confirms it fits the cost boundary.
+4. Stop other writers to the canonical staging preview during any publication or rollback. The publisher's last-observed-deployment check is not an atomic lock.
+
+## Protect the staging credential
+
+The workflow's `staging-preview` job uses the GitHub environment `globalgov-staging`. On [the repository](https://github.com/solopreneursid/globalGOV), open **Settings → Environments**, create or inspect `globalgov-staging`, restrict deployment branches to `main`, and set a required reviewer for the manual rehearsal. Confirm the protection rules are saved **before** adding credentials: GitHub can automatically create an unprotected environment when a workflow first references a missing one. Store the token as an **environment secret** named `GLOBALGOV_PREVIEW_TOKEN` and the 32-character Cloudflare account ID as an **environment variable** named `GLOBALGOV_CF_ACCOUNT_ID`. Do not put the token in a repository-wide secret, source code, logs, issues or chat. See [GitHub's environment instructions](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments).
+
+For Cloudflare, use an account-owned token scoped to **Specified Workers**, selecting only `hqventures-govexam-parity-preview`, with the least role required for the rehearsal. Cloudflare documents `Editor` for deploying an existing Worker; it can also change the parent Worker's code, settings, schedules, deployments and secrets. It is **not** a provider-enforced preview-only credential. Do not use an all-account token or Global API Key. The exact scoped-token access to the Preview API has not yet been verified. See [Cloudflare's Worker permission guidance](https://developers.cloudflare.com/workers/authorization/workers/).
+
+Only after those protections and a fresh successful checkpoint exist, manually run the refresh workflow on `main` with **rehearse_staging** selected and approve the protected job. It must restore the stored checkpoint on a separate runner, build and validate the preview, publish only to the named Preview, and verify the hosted catalogue and pilot files. Check the run and live preview; a simulation or successful upload alone is insufficient. Test recovery using a separately planned failure rehearsal before any automatic publishing.
+
+## If a run fails
+
+Keep the previous checkpoint and preview. Inspect the failed GitHub Actions step; source timeouts, expired artifacts, token permissions, and failed hosted checks require different responses. Do not override the last accepted history with an older seed. The publisher attempts a rollback only when the latest deployment is still identified as its own; another writer or API failure can make rollback uncertain. Verify the current preview before any further change. Do not clear browser storage to repair a preview rollback; version 3 pilot notes need a version 3-compatible recorder.

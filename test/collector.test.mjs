@@ -47,6 +47,35 @@ test('temporary timeouts and service failures share a bounded collection retry b
   assert.equal(pageCalls,2);
 });
 
+test('a timeout while reading the source body retries without accepting partial JSON',async()=>{
+  let calls=0;
+  const delays=[];
+  const fetcher=async url=>{
+    if (calls++===0) {
+      let sent=false;
+      return new Response(new ReadableStream({pull(controller){
+        if (!sent) { sent=true; controller.enqueue(new TextEncoder().encode('{"id":')); }
+        else controller.error(new DOMException('Timed out','TimeoutError'));
+      }}),{headers:{'content-type':'application/json'}});
+    }
+    return new URL(url).pathname.startsWith('/api/views') ? response(meta(1700000000)) : response([row(1)]);
+  };
+  const result=await collectNYC({fetcher,wait:async ms=>delays.push(ms)});
+  assert.equal(result.rows.length,1);
+  assert.equal(calls,4);
+  assert.deepEqual(delays,[1000]);
+});
+
+test('body timeouts cannot exceed the shared retry budget',async()=>{
+  let calls=0;
+  const fetcher=async()=>{
+    calls++;
+    return new Response(new ReadableStream({pull(controller){controller.error(new DOMException('Timed out','TimeoutError'));}}),{headers:{'content-type':'application/json'}});
+  };
+  await assert.rejects(collectNYC({fetcher,wait:async()=>{}}),/Source \/api\/views\/kpav-sd4t\.json failed after the retry budget \(TimeoutError\)/);
+  assert.equal(calls,3);
+});
+
 test('retries stop after two attempts and never retry permanent or long rate-limit failures',async()=>{
   let calls=0;
   const delays=[];

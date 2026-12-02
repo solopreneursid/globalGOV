@@ -24,44 +24,50 @@ function retryDelay(response, retryCount) {
   return !Number.isFinite(requested) || requested > MAX_RETRY_AFTER_MS ? null : Math.max(backoff, requested);
 }
 
-async function getWithRetry(url, fetcher, budget, wait) {
+async function getWithRetry(url, fetcher, budget, wait, read) {
   while (true) {
     let response;
     try {
       response = await fetcher(url, { headers: { accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(15000) });
+      if (RETRYABLE.has(response.status) && budget.retries < MAX_RETRIES) {
+        const delay = retryDelay(response, budget.retries);
+        if (delay !== null) {
+          if (response.body) { try { await response.body.cancel(); } catch {} }
+          budget.retries++;
+          await wait(delay);
+          continue;
+        }
+      }
+      return await read(response);
     } catch (error) {
       const temporary = error instanceof TypeError || ['TimeoutError', 'AbortError'].includes(error?.name);
-      if (!temporary || budget.retries >= MAX_RETRIES) throw error;
+      if (!temporary) throw error;
+      if (response?.body && !response.body.locked) { try { await response.body.cancel(); } catch {} }
+      if (budget.retries >= MAX_RETRIES) throw new Error(`Source ${new URL(url).pathname} failed after the retry budget (${error.name || 'connection error'}).`, { cause: error });
       const delay = retryDelay(null, budget.retries++);
       await wait(delay);
-      continue;
     }
-    if (!RETRYABLE.has(response.status) || budget.retries >= MAX_RETRIES) return response;
-    const delay = retryDelay(response, budget.retries);
-    if (delay === null) return response;
-    if (response.body) { try { await response.body.cancel(); } catch {} }
-    budget.retries++;
-    await wait(delay);
   }
 }
 
 async function jsonGet(url, fetcher, budget, wait) {
-  const response = await getWithRetry(url, fetcher, budget, wait);
-  if (!response.ok) throw new Error(`Source ${new URL(url).pathname} returned HTTP ${response.status}.`);
-  const type = response.headers.get('content-type') || '';
-  if (!type.toLowerCase().includes('json')) throw new Error('Source returned a non-JSON response.');
-  const stated = Number(response.headers.get('content-length'));
-  if (Number.isFinite(stated) && (stated > MAX_BYTES || stated + budget.bytes > MAX_TOTAL_BYTES)) throw new Error('Source response exceeds the size limit.');
-  if (!response.body) throw new Error('Source response has no body.');
-  const chunks = []; let size = 0;
-  for await (const chunk of response.body) {
-    size += chunk.length;
-    budget.bytes += chunk.length;
-    if (size > MAX_BYTES || budget.bytes > MAX_TOTAL_BYTES) { await response.body.cancel().catch(() => {}); throw new Error('Source response exceeds the size limit.'); }
-    chunks.push(chunk);
-  }
-  try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); }
-  catch { throw new Error('Source returned invalid JSON.'); }
+  return getWithRetry(url, fetcher, budget, wait, async response => {
+    if (!response.ok) throw new Error(`Source ${new URL(url).pathname} returned HTTP ${response.status}.`);
+    const type = response.headers.get('content-type') || '';
+    if (!type.toLowerCase().includes('json')) throw new Error('Source returned a non-JSON response.');
+    const stated = Number(response.headers.get('content-length'));
+    if (Number.isFinite(stated) && (stated > MAX_BYTES || stated + budget.bytes > MAX_TOTAL_BYTES)) throw new Error('Source response exceeds the size limit.');
+    if (!response.body) throw new Error('Source response has no body.');
+    const chunks = []; let size = 0;
+    for await (const chunk of response.body) {
+      size += chunk.length;
+      budget.bytes += chunk.length;
+      if (size > MAX_BYTES || budget.bytes > MAX_TOTAL_BYTES) throw new Error('Source response exceeds the size limit.');
+      chunks.push(chunk);
+    }
+    try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); }
+    catch { throw new Error('Source returned invalid JSON.'); }
+  });
 }
 
 function metadataVersion(meta) {
