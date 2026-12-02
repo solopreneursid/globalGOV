@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { findPreviousRun, selectPreviousRun } from '../scripts/find-previous-run.mjs';
+import { chooseCheckpointSource, findPreviousRun, selectPreviousRun } from '../scripts/find-previous-run.mjs';
 
 const accepted = (id, overrides={}) => ({id,status:'completed',conclusion:'success',head_branch:'main',head_repository:{full_name:'solopreneursid/globalGOV'},event:'schedule',...overrides});
 const candidate = (id, conclusion='success', overrides={}) => ({run_id:id,name:'candidate',status:'completed',conclusion,...overrides});
@@ -47,4 +47,18 @@ test('incomplete, failed or unexpected job history never authorizes a new bootst
   await assert.rejects(findPreviousRun({token:'test',runId:'10',fetcher:api([accepted(9)],{9:[candidate(8)]})}),/invalid/);
   await assert.rejects(findPreviousRun({token:'test',runId:'10',fetcher:api([accepted(9)],{},1)}),/HTTP 503/);
   await assert.rejects(findPreviousRun({token:'test',runId:'10',fetcher:api([accepted(9)],{9:[candidate(9,'skipped')]},31)}),/inspection limit/);
+});
+
+test('the first run requires an explicit, pinned history seed and never replaces an accepted run',()=>{
+  const hash='a'.repeat(64);
+  assert.deepEqual(chooseCheckpointSource({previous:9,event:'schedule'}),{previous:9,seedRunId:'',seedDatabaseSha:''});
+  assert.deepEqual(chooseCheckpointSource({event:'workflow_dispatch',seedRunId:'12',seedDatabaseSha:hash}),{previous:null,seedRunId:'12',seedDatabaseSha:hash});
+  for (const input of [
+    {event:'schedule',seedRunId:'12',seedDatabaseSha:hash},
+    {event:'workflow_dispatch'}, {event:'workflow_dispatch',seedRunId:'12'},
+    {event:'workflow_dispatch',seedRunId:'12;echo bad',seedDatabaseSha:hash},
+    {event:'workflow_dispatch',seedRunId:'12',seedDatabaseSha:'bad'},
+    {event:'workflow_dispatch',seedRunId:'9007199254740992',seedDatabaseSha:hash},
+  ]) assert.throws(()=>chooseCheckpointSource(input),/trusted seed/);
+  assert.throws(()=>chooseCheckpointSource({previous:9,event:'workflow_dispatch',seedRunId:'12',seedDatabaseSha:hash}),/cannot replace/);
 });

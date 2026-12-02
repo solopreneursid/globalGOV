@@ -58,17 +58,27 @@ export async function findPreviousRun({ token, runId, fetcher = fetch } = {}) {
   return previous;
 }
 
+export function chooseCheckpointSource({ previous, event, seedRunId = '', seedDatabaseSha = '' } = {}) {
+  const seed = typeof seedRunId === 'string' ? seedRunId.trim() : '';
+  const digest = typeof seedDatabaseSha === 'string' ? seedDatabaseSha.trim() : '';
+  if (previous) {
+    if (seed || digest) throw new Error('A previous accepted run exists; a seed cannot replace its history.');
+    return { previous, seedRunId:'', seedDatabaseSha:'' };
+  }
+  if (event !== 'workflow_dispatch' || !/^[1-9]\d{0,15}$/.test(seed) || !Number.isSafeInteger(Number(seed)) || !/^[a-f0-9]{64}$/.test(digest)) {
+    throw new Error('No previous accepted run exists. A manual run must specify a trusted seed artifact and its database SHA-256.');
+  }
+  return { previous:null, seedRunId:seed, seedDatabaseSha:digest };
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     if (process.env.GITHUB_REPOSITORY !== REPOSITORY || process.env.GITHUB_REF_NAME !== BRANCH) throw new Error('Automated candidates are restricted to the canonical repository and main branch.');
     const previous = await findPreviousRun({ token:process.env.GH_TOKEN, runId:process.env.GITHUB_RUN_ID });
-    const bootstrap = process.env.INITIAL_BOOTSTRAP === 'true';
-    if (bootstrap && process.env.GITHUB_EVENT_NAME !== 'workflow_dispatch') throw new Error('Bootstrap must be an explicit manual dispatch.');
-    if (previous && bootstrap) throw new Error('A previous accepted run exists; bootstrap would discard history.');
-    if (!previous && !bootstrap) throw new Error('No previous accepted run exists. Investigate history or explicitly bootstrap a new sequence.');
+    const source = chooseCheckpointSource({ previous, event:process.env.GITHUB_EVENT_NAME, seedRunId:process.env.SEED_RUN_ID, seedDatabaseSha:process.env.SEED_DATABASE_SHA });
     if (!process.env.GITHUB_OUTPUT) throw new Error('GitHub output path is missing.');
-    appendFileSync(process.env.GITHUB_OUTPUT, `previous=${previous || ''}\nbootstrap=${bootstrap}\n`);
-    console.log(previous ? `Using checkpoint from successful run ${previous}.` : 'Explicitly bootstrapping the first candidate.');
+    appendFileSync(process.env.GITHUB_OUTPUT, `previous=${source.previous || ''}\nseed_run=${source.seedRunId}\nseed_sha=${source.seedDatabaseSha}\n`);
+    console.log(previous ? `Using checkpoint from successful run ${previous}.` : `Using manually selected seed artifact from run ${source.seedRunId}; its database must match the trusted digest.`);
   } catch (error) {
     console.error(`Cannot select a checkpoint: ${error.message}`);
     process.exitCode = 1;

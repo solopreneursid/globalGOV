@@ -32,6 +32,8 @@ Use a coded ID such as P01. Record product order, device type, task IDs, complet
 
 The separate [NYC pilot notes page](https://rebuild-career-intelligence-hqventures-govexam-parity-preview.solopreneursid-proy.workers.dev/pilot.html) records these coded observations in browser storage on the current device. It does not send the notes to the site. Ask participants' permission first and do not enter names, contact details, resumes or other sensitive details; coded records in a small study may still be identifiable. Downloaded files are unencrypted and include anything typed. Keep a private copy: clearing browser data can erase the records. Use one tab while recording. Restore adds codes that are missing and leaves existing records unchanged. A lost file and cleared browser data cannot be recovered by globalGOV.
 
+The recorder can associate each session with the public job references used for tasks A and B and the date both examples were checked. Leave these fields blank if unknown; an old session does not acquire invented references. Its timing comparison includes only sessions with recorded references and check date where both products' tasks were completed correctly without help and both times were recorded. Scenarios differ, and these counts do not prove that either product is generally faster. Version 1 notes files remain readable; newly exported files use version 2.
+
 ## Pilot decision
 
 Before collecting results, use these provisional decision rules:

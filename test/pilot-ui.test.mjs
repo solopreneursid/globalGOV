@@ -17,7 +17,7 @@ test('pilot form saves locally, restores without overwriting and stops on a stal
   }
   const document={getElementById(id){if(!nodes.has(id))nodes.set(id,new Node(id));return nodes.get(id);},createElement(name){return new Node(name);}};
   const form=document.getElementById('pilot-form');
-  const names=['participant-id','sequence','device','g-completed','g-route','g-evidence','g-help','g-seconds','o-completed','o-route','o-evidence','o-help','o-seconds','issue','note','consent','save-session','cancel-edit'];
+  const names=['participant-id','sequence','device','task-a','task-b','checked-on','g-completed','g-route','g-evidence','g-help','g-seconds','o-completed','o-route','o-evidence','o-help','o-seconds','issue','note','consent','save-session','cancel-edit'];
   form.elements=names.map(name=>document.getElementById(name));
   for(const name of ['device','g-completed','g-route','g-evidence','g-help','o-completed','o-route','o-evidence','o-help','issue'])document.getElementById(name).defaultValue='unknown';
   const localStorage={getItem:key=>values.has(key)?values.get(key):null,setItem:(key,value)=>values.set(key,value)};
@@ -31,13 +31,16 @@ test('pilot form saves locally, restores without overwriting and stops on a stal
 
   const set=(id,value)=>{document.getElementById(id).value=value;};
   set('participant-id','P01');set('sequence','ga-ob');set('device','phone');
+  set('task-a','793614');set('task-b','813376');set('checked-on','2026-12-02');
   for(const prefix of ['g','o']){set(`${prefix}-completed`,'yes');set(`${prefix}-route`,'yes');set(`${prefix}-evidence`,'yes');set(`${prefix}-help`,'no');set(`${prefix}-seconds`,'90');}
   set('issue','no');set('note','<img src=x onerror=alert(1)>');document.getElementById('consent').checked=true;
   handlers.get('pilot-form:submit')({preventDefault(){}});
   let saved=JSON.parse(localStorage.getItem(STORAGE_KEY));
   assert.equal(saved.sessions.length,1);assert.equal(saved.sessions[0].note,'<img src=x onerror=alert(1)>');
+  assert.deepEqual(saved.sessions[0].tasks,{a:'793614',b:'813376',checkedOn:'2026-12-02'});
   assert.equal(document.getElementById('metric-qualified').textContent,1);
-  const note=document.getElementById('session-list').children[0].children[0].children[3];
+  assert.match(document.getElementById('timing-summary').textContent,/tied 1/);
+  const note=document.getElementById('session-list').children[0].children[0].children[4];
   assert.equal(note.textContent,'<img src=x onerror=alert(1)>');assert.equal(note.children.length,0);
 
   handlers.get('export-pilot:click')();

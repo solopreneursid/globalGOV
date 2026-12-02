@@ -4,11 +4,14 @@ on:
     - cron: '17 6 * * *'
   workflow_dispatch:
     inputs:
-      initial_bootstrap:
-        description: Create the first checkpoint only when no successful run exists
-        type: boolean
-        required: true
-        default: false
+      seed_run_id:
+        description: First run only — trusted globalgov-seed-history artifact run ID
+        type: string
+        required: false
+      seed_database_sha256:
+        description: First run only — SHA-256 of the trusted seed database
+        type: string
+        required: false
 permissions:
   contents: read
   actions: read
@@ -31,7 +34,8 @@ jobs:
         id: previous
         env:
           GH_TOKEN: ${{ github.token }}
-          INITIAL_BOOTSTRAP: ${{ inputs.initial_bootstrap }}
+          SEED_RUN_ID: ${{ inputs.seed_run_id }}
+          SEED_DATABASE_SHA: ${{ inputs.seed_database_sha256 }}
         run: node scripts/find-previous-run.mjs
       - name: Download its checkpoint
         if: steps.previous.outputs.previous != ''
@@ -39,15 +43,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PREVIOUS_RUN: ${{ steps.previous.outputs.previous }}
         run: gh run download "$PREVIOUS_RUN" --name globalgov-refresh-checkpoint --dir "$RUNNER_TEMP/previous-checkpoint"
-      - name: Prepare and verify the next candidate
+      - name: Download and verify the explicit history seed
+        if: steps.previous.outputs.seed_run != ''
         env:
-          BOOTSTRAP: ${{ steps.previous.outputs.bootstrap }}
+          GH_TOKEN: ${{ github.token }}
+          SEED_RUN: ${{ steps.previous.outputs.seed_run }}
+          SEED_DATABASE_SHA: ${{ steps.previous.outputs.seed_sha }}
         run: |
-          if [ "$BOOTSTRAP" = 'true' ]; then
-            node scripts/prepare-cycle.mjs --bootstrap "$RUNNER_TEMP/globalgov-cycle"
-          else
-            node scripts/prepare-cycle.mjs --previous "$RUNNER_TEMP/previous-checkpoint" "$RUNNER_TEMP/globalgov-cycle"
-          fi
+          gh run download "$SEED_RUN" --repo solopreneursid/globalGOV --name globalgov-seed-history --dir "$RUNNER_TEMP/previous-checkpoint"
+          node scripts/verify-seed.mjs "$RUNNER_TEMP/previous-checkpoint"
+      - name: Prepare and verify the next candidate
+        run: node scripts/prepare-cycle.mjs --previous "$RUNNER_TEMP/previous-checkpoint" "$RUNNER_TEMP/globalgov-cycle"
       - name: Bound checkpoint storage
         run: |
           node --input-type=module <<'NODE'
