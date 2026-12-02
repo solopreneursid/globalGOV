@@ -46,6 +46,16 @@ jobs:
       - name: Test legacy publication guard
         if: github.event_name == 'pull_request'
         run: node --test bootstrap-config/.github/scripts/rebuild-bootstrap-scope.test.mjs
+      - name: Check the proposed change against the real GitHub comparison
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          node --input-type=module -e 'import { writeFileSync } from "node:fs"; writeFileSync(process.env.RUNNER_TEMP + "/bootstrap-event.json", JSON.stringify({before:process.env.BASE_SHA,after:process.env.HEAD_SHA}));'
+          GITHUB_EVENT_NAME=push GITHUB_REF=refs/heads/main GITHUB_SHA="$HEAD_SHA" GITHUB_EVENT_PATH="$RUNNER_TEMP/bootstrap-event.json" GITHUB_OUTPUT="$RUNNER_TEMP/bootstrap-output" node bootstrap-config/.github/scripts/rebuild-bootstrap-scope.mjs
+          grep -Fx 'skip_legacy_publish=true' "$RUNNER_TEMP/bootstrap-output"
       - name: Test pinned rebuild code and build
         if: github.event_name == 'pull_request'
         run: |
