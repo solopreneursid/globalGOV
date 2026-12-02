@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8'};
-const assets=new Set(['index.html','style.css','app.mjs','dates.mjs','intelligence.mjs','backup.mjs','catalogue.json']);
+const assets=new Set(['index.html','style.css','app.mjs','dates.mjs','intelligence.mjs','backup.mjs','pilot.html','pilot.css','pilot-app.mjs','pilot-data.mjs','catalogue.json']);
 export function createPreviewServer(siteDirectory) {
   const root=resolve(siteDirectory);
   return createServer(async (req,res)=>{

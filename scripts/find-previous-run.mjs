@@ -6,8 +6,9 @@ const REPOSITORY = 'solopreneursid/globalGOV';
 const BRANCH = 'main';
 const MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
 
-export function selectPreviousRun(runs, currentRunId) {
+export async function selectPreviousRun(runs, currentRunId, candidateConclusion) {
   if (!Array.isArray(runs)) throw new Error('Workflow history is unavailable.');
+  if (typeof candidateConclusion !== 'function') throw new Error('Candidate job verification is unavailable.');
   for (const run of runs) {
     if (String(run?.id) === String(currentRunId)) continue;
     if (!Number.isSafeInteger(run?.id) || run.id < 1 || run.status !== 'completed' || run.conclusion !== 'success' ||
@@ -15,29 +16,46 @@ export function selectPreviousRun(runs, currentRunId) {
         !['schedule', 'workflow_dispatch'].includes(run.event)) {
       throw new Error('Workflow history contains an unexpected run; do not bootstrap.');
     }
-    return run.id;
+    const conclusion = await candidateConclusion(run.id);
+    if (conclusion === 'skipped') continue;
+    if (conclusion === 'success') return run.id;
+    throw new Error('Candidate job outcome is unclear; do not bootstrap.');
   }
   return null;
 }
 
 export async function findPreviousRun({ token, runId, fetcher = fetch } = {}) {
   if (typeof token !== 'string' || !token || !/^\d+$/.test(String(runId))) throw new Error('GitHub workflow identity or read token is missing.');
+  async function readGitHubJSON(url) {
+    const response = await fetcher(url, { headers: { accept:'application/vnd.github+json', authorization:`Bearer ${token}`, 'x-github-api-version':'2022-11-28' }, redirect:'error', signal:AbortSignal.timeout(15000) });
+    if (!response.ok || !response.body) throw new Error(`Could not inspect workflow history (HTTP ${response.status}).`);
+    const chunks=[]; let bytes=0;
+    for await (const chunk of response.body) {
+      bytes += chunk.length;
+      if (bytes > MAX_RESPONSE_BYTES) throw new Error('Workflow history response exceeds its size limit.');
+      chunks.push(chunk);
+    }
+    try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); }
+    catch { throw new Error('Workflow history response is invalid.'); }
+  }
   const endpoint = new URL(`https://api.github.com/repos/${REPOSITORY}/actions/workflows/rebuild-refresh.yml/runs`);
   endpoint.searchParams.set('branch', BRANCH);
   endpoint.searchParams.set('status', 'success');
   endpoint.searchParams.set('per_page', '30');
-  const response = await fetcher(endpoint, { headers: { accept:'application/vnd.github+json', authorization:`Bearer ${token}`, 'x-github-api-version':'2022-11-28' }, redirect:'error', signal:AbortSignal.timeout(15000) });
-  if (!response.ok || !response.body) throw new Error(`Could not inspect workflow history (HTTP ${response.status}).`);
-  const chunks=[]; let bytes=0;
-  for await (const chunk of response.body) {
-    bytes += chunk.length;
-    if (bytes > MAX_RESPONSE_BYTES) throw new Error('Workflow history response exceeds its size limit.');
-    chunks.push(chunk);
-  }
-  let payload;
-  try { payload = JSON.parse(Buffer.concat(chunks).toString('utf8')); }
-  catch { throw new Error('Workflow history response is invalid.'); }
-  return selectPreviousRun(payload.workflow_runs, runId);
+  const payload = await readGitHubJSON(endpoint);
+  if (!Array.isArray(payload?.workflow_runs) || !Number.isSafeInteger(payload.total_count) || payload.total_count < payload.workflow_runs.length || payload.workflow_runs.length > 30) throw new Error('Workflow history is unavailable.');
+  const previous = await selectPreviousRun(payload.workflow_runs, runId, async id => {
+    const jobsURL = new URL(`https://api.github.com/repos/${REPOSITORY}/actions/runs/${id}/jobs`);
+    jobsURL.searchParams.set('filter','latest');
+    jobsURL.searchParams.set('per_page','100');
+    const jobs = await readGitHubJSON(jobsURL);
+    if (jobs?.total_count !== 1 || !Array.isArray(jobs.jobs) || jobs.jobs.length !== 1) throw new Error('Candidate job history is incomplete; do not bootstrap.');
+    const job = jobs.jobs[0];
+    if (job?.run_id !== id || job.name !== 'candidate' || job.status !== 'completed') throw new Error('Candidate job history is invalid; do not bootstrap.');
+    return job.conclusion;
+  });
+  if (!previous && payload.total_count > payload.workflow_runs.length) throw new Error('Workflow history exceeds the inspection limit; do not bootstrap.');
+  return previous;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

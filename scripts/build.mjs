@@ -14,7 +14,7 @@ export function buildSite({ dbPath = join(projectRoot, 'var/globalgov.sqlite'), 
   let movedPrevious = false;
 
   try {
-    for (const file of ['index.html', 'style.css', 'app.mjs', 'dates.mjs', 'intelligence.mjs', 'backup.mjs']) copyFileSync(join(appRoot, 'web', file), join(stage, file));
+    for (const file of ['index.html', 'style.css', 'app.mjs', 'dates.mjs', 'intelligence.mjs', 'backup.mjs', 'pilot.html', 'pilot.css', 'pilot-app.mjs', 'pilot-data.mjs']) copyFileSync(join(appRoot, 'web', file), join(stage, file));
     let catalogue = emptyCatalogue();
     if (existsSync(dbPath)) {
       const db = openStore(dbPath);

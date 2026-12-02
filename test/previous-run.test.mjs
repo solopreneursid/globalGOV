@@ -1,25 +1,50 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { findPreviousRun, selectPreviousRun } from '../scripts/find-previous-run.mjs';
-const accepted = (id, overrides={}) => ({id,status:'completed',conclusion:'success',head_branch:'main',head_repository:{full_name:'solopreneursid/globalGOV'},event:'schedule',...overrides});
 
-test('checkpoint discovery accepts only the newest successful canonical scheduled or manually dispatched run',()=>{
-  assert.equal(selectPreviousRun([accepted(9),accepted(8)],10),9);
-  assert.equal(selectPreviousRun([accepted(10),accepted(9,{event:'workflow_dispatch'})],10),9);
-  assert.equal(selectPreviousRun([],10),null);
-  assert.throws(()=>selectPreviousRun([accepted(9,{head_repository:{full_name:'someone/fork'}})],10),/unexpected run/);
-  assert.throws(()=>selectPreviousRun([accepted(9,{event:'pull_request'})],10),/unexpected run/);
-  assert.throws(()=>selectPreviousRun([accepted(9,{head_branch:'other'})],10),/unexpected run/);
+const accepted = (id, overrides={}) => ({id,status:'completed',conclusion:'success',head_branch:'main',head_repository:{full_name:'solopreneursid/globalGOV'},event:'schedule',...overrides});
+const candidate = (id, conclusion='success', overrides={}) => ({run_id:id,name:'candidate',status:'completed',conclusion,...overrides});
+const json = value => new Response(JSON.stringify(value),{headers:{'content-type':'application/json'}});
+
+function api(runs, jobsByRun, totalCount=runs.length) {
+  return async url => {
+    assert.equal(url.origin,'https://api.github.com');
+    if (url.pathname.endsWith('/rebuild-refresh.yml/runs')) {
+      assert.equal(url.searchParams.get('branch'),'main');
+      assert.equal(url.searchParams.get('status'),'success');
+      return json({workflow_runs:runs,total_count:totalCount});
+    }
+    const match=/\/runs\/(\d+)\/jobs$/.exec(url.pathname);
+    assert.ok(match);
+    assert.equal(url.searchParams.get('filter'),'latest');
+    const jobs=jobsByRun[match[1]];
+    if (!jobs) return new Response('',{status:503});
+    return json({total_count:jobs.length,jobs});
+  };
+}
+
+test('checkpoint discovery ignores skipped candidate jobs and accepts the newest successful canonical one',async()=>{
+  assert.equal(await selectPreviousRun([accepted(10),accepted(9),accepted(8)],10,async id=>id===9?'skipped':'success'),8);
+  assert.equal(await selectPreviousRun([accepted(9,{event:'workflow_dispatch'})],10,async()=> 'success'),9);
+  assert.equal(await selectPreviousRun([],10,async()=> 'success'),null);
+  await assert.rejects(selectPreviousRun([accepted(9,{head_repository:{full_name:'someone/fork'}})],10,async()=> 'success'),/unexpected run/);
+  await assert.rejects(selectPreviousRun([accepted(9,{event:'pull_request'})],10,async()=> 'success'),/unexpected run/);
+  await assert.rejects(selectPreviousRun([accepted(9,{head_branch:'other'})],10,async()=> 'success'),/unexpected run/);
+  await assert.rejects(selectPreviousRun([accepted(9)],10,async()=> 'failure'),/unclear/);
 });
 
-test('failed or malformed GitHub history cannot be mistaken for an empty history',async()=>{
+test('successful workflow runs with skipped jobs are bypassed without discarding history',async()=>{
+  const fetcher=api([accepted(9),accepted(8)],{9:[candidate(9,'skipped')],8:[candidate(8)]});
+  assert.equal(await findPreviousRun({token:'test',runId:'10',fetcher}),8);
+  assert.equal(await findPreviousRun({token:'test',runId:'10',fetcher:api([accepted(9)],{9:[candidate(9,'skipped')]})}),null);
+});
+
+test('incomplete, failed or unexpected job history never authorizes a new bootstrap',async()=>{
   await assert.rejects(findPreviousRun({token:'test',runId:'10',fetcher:async()=>new Response('',{status:503})}),/HTTP 503/);
   await assert.rejects(findPreviousRun({token:'test',runId:'10',fetcher:async()=>new Response('{invalid')}),/invalid/);
-  await assert.rejects(findPreviousRun({token:'test',runId:'10',fetcher:async()=>new Response('{}')}),/unavailable/);
-  const result=await findPreviousRun({token:'test',runId:'10',fetcher:async url=>{
-    assert.equal(url.origin,'https://api.github.com');
-    assert.equal(url.searchParams.get('branch'),'main');
-    return new Response(JSON.stringify({workflow_runs:[accepted(9)]}));
-  }});
-  assert.equal(result,9);
+  await assert.rejects(findPreviousRun({token:'test',runId:'10',fetcher:async()=>json({})}),/unavailable/);
+  await assert.rejects(findPreviousRun({token:'test',runId:'10',fetcher:api([accepted(9)],{9:[]})}),/incomplete/);
+  await assert.rejects(findPreviousRun({token:'test',runId:'10',fetcher:api([accepted(9)],{9:[candidate(8)]})}),/invalid/);
+  await assert.rejects(findPreviousRun({token:'test',runId:'10',fetcher:api([accepted(9)],{},1)}),/HTTP 503/);
+  await assert.rejects(findPreviousRun({token:'test',runId:'10',fetcher:api([accepted(9)],{9:[candidate(9,'skipped')]},31)}),/inspection limit/);
 });

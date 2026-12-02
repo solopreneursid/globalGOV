@@ -1,0 +1,153 @@
+import { STORAGE_KEY, MAX_IMPORT_BYTES, encodePilotData, mergePilotData, parsePilotData, summarizePilot, validateRecord } from './pilot-data.mjs';
+
+const $ = id => document.getElementById(id);
+const form=$('pilot-form'), storageStatus=$('storage-status'), formStatus=$('form-status'), fileStatus=$('file-status');
+const list=$('session-list'), saveButton=$('save-session'), cancelButton=$('cancel-edit'), exportButton=$('export-pilot'), importInput=$('import-pilot');
+const sequences={ 'ga-ob':'A globalGOV → B NYC', 'gb-oa':'B globalGOV → A NYC', 'oa-gb':'A NYC → B globalGOV', 'ob-ga':'B NYC → A globalGOV' };
+let sessions=[], storedText=null, editingId=null, storageBlocked=false;
+
+function message(element,text,isError=false) {
+  element.textContent=text;
+  element.classList.toggle('error',isError);
+}
+
+function blockStorage(reason) {
+  storageBlocked=true;
+  for (const element of form.elements) element.disabled=true;
+  exportButton.disabled=true; importInput.disabled=true;
+  message(storageStatus,reason,true);
+  render();
+}
+
+function readInitial() {
+  try {
+    storedText=localStorage.getItem(STORAGE_KEY);
+    sessions=storedText===null ? [] : parsePilotData(storedText);
+    message(storageStatus,'Ready. Notes are saved in this browser. Download a copy if you need to keep or move them.');
+  } catch {
+    blockStorage('Local notes could not be read safely. No existing data was changed. Check browser storage before continuing.');
+  }
+}
+
+function persist(next) {
+  if (storageBlocked) throw new Error('Local storage is unavailable. No changes were saved.');
+  try {
+    if (localStorage.getItem(STORAGE_KEY)!==storedText) {
+      blockStorage('Notes changed in another tab. Reload this page before making more changes.');
+      throw new Error('Notes changed in another tab. Reload this page before making more changes.');
+    }
+    const encoded=encodePilotData(next);
+    localStorage.setItem(STORAGE_KEY,encoded);
+    storedText=encoded;
+    sessions=next;
+  } catch (error) {
+    if (storageBlocked) throw error;
+    throw new Error('The browser could not save the notes. No new result was recorded.');
+  }
+}
+
+function outcome(prefix) {
+  const raw=$(`${prefix}-seconds`).value;
+  return {completed:$(`${prefix}-completed`).value,route:$(`${prefix}-route`).value,evidence:$(`${prefix}-evidence`).value,help:$(`${prefix}-help`).value,seconds:raw==='' ? null : Number(raw)};
+}
+
+function setOutcome(prefix,value) {
+  for (const key of ['completed','route','evidence','help']) $(`${prefix}-${key}`).value=value[key];
+  $(`${prefix}-seconds`).value=value.seconds ?? '';
+}
+
+function resetForm() {
+  form.reset(); editingId=null; saveButton.textContent='Save session'; cancelButton.hidden=true;
+}
+
+function editRecord(id) {
+  const record=sessions.find(item=>item.id===id);
+  if (!record || storageBlocked) return;
+  editingId=id; $('participant-id').value=record.id; $('sequence').value=record.sequence; $('device').value=record.device;
+  setOutcome('g',record.globalgov); setOutcome('o',record.official);
+  $('issue').value=record.issue; $('note').value=record.note; $('consent').checked=record.consent;
+  saveButton.textContent='Update session'; cancelButton.hidden=false;
+  message(formStatus,`Editing ${record.id}.`); $('participant-id').focus();
+}
+
+function addText(parent,tag,text,className) {
+  const node=document.createElement(tag); node.textContent=text;
+  if (className) node.className=className;
+  parent.append(node); return node;
+}
+
+function render() {
+  if (storageBlocked) {
+    for (const id of ['metric-recorded','metric-both','metric-qualified','metric-issues']) $(id).textContent='—';
+    $('review-note').textContent='Notes cannot be interpreted until local storage is available.';
+    list.replaceChildren(); addText(list,'p','Session notes are currently unavailable.','muted'); return;
+  }
+  const summary=summarizePilot(sessions);
+  $('metric-recorded').textContent=summary.recorded;
+  $('metric-both').textContent=summary.completedBoth;
+  $('metric-qualified').textContent=summary.globalgovUnassisted;
+  $('metric-issues').textContent=summary.concerns;
+  $('review-note').textContent=summary.issuesUnchecked ? `${summary.issuesUnchecked} session(s) have not been checked for serious issues. Review them before interpreting the results.` : 'Record both successes and problems. Unknown answers are not counted as successes.';
+  list.replaceChildren();
+  if (!sessions.length) { addText(list,'p','No sessions recorded yet.','muted'); return; }
+  for (const record of [...sessions].sort((a,b)=>a.id.localeCompare(b.id))) {
+    const card=document.createElement('article'); card.className='session-card';
+    const details=document.createElement('div');
+    addText(details,'strong',record.id);
+    addText(details,'p',`${sequences[record.sequence]} · ${record.device==='unknown'?'Device not recorded':record.device}`);
+    addText(details,'p',`Completed: globalGOV ${record.globalgov.completed}; NYC ${record.official.completed}. Serious issue: ${record.issue}.`);
+    if (record.note) addText(details,'p',record.note,'session-note');
+    const actions=document.createElement('div'); actions.className='session-buttons';
+    for (const [label,handler] of [['Edit',()=>editRecord(record.id)],['Delete',()=>{
+      if (!confirm(`Delete the notes for ${record.id}?`)) return;
+      try { persist(sessions.filter(item=>item.id!==record.id)); if(editingId===record.id)resetForm(); render(); message(formStatus,`${record.id} deleted.`); }
+      catch(error) { message(formStatus,error.message,true); }
+    }]]) {
+      const button=addText(actions,'button',label,'secondary'); button.type='button'; button.disabled=storageBlocked;
+      button.setAttribute('aria-label',`${label} ${record.id}`); button.addEventListener('click',handler);
+    }
+    card.append(details,actions); list.append(card);
+  }
+}
+
+form.addEventListener('submit',event=>{
+  event.preventDefault();
+  try {
+    const record=validateRecord({id:$('participant-id').value.trim().toUpperCase(),sequence:$('sequence').value,device:$('device').value,
+      globalgov:outcome('g'),official:outcome('o'),issue:$('issue').value,note:$('note').value.trim(),consent:$('consent').checked});
+    if (sessions.some(item=>item.id===record.id && item.id!==editingId)) throw new Error('That code already exists. Choose another code or edit the saved session.');
+    const next=editingId ? sessions.map(item=>item.id===editingId ? record : item) : [...sessions,record];
+    persist(next); resetForm(); render(); message(formStatus,`${record.id} saved on this device.`);
+  } catch(error) { message(formStatus,error.message,true); }
+});
+
+cancelButton.addEventListener('click',()=>{resetForm();message(formStatus,'Editing cancelled.');});
+
+exportButton.addEventListener('click',()=>{
+  try {
+    const data=encodePilotData(sessions), url=URL.createObjectURL(new Blob([data],{type:'application/json'}));
+    const link=document.createElement('a'); link.href=url; link.download='globalgov-nyc-pilot-notes.json'; link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+    message(fileStatus,'Downloaded coded notes. Keep the file private; it is not encrypted.');
+  } catch { message(fileStatus,'The notes could not be downloaded.',true); }
+});
+
+importInput.addEventListener('change',async()=>{
+  const file=importInput.files?.[0];
+  if (!file) return;
+  try {
+    if (file.size>MAX_IMPORT_BYTES) throw new Error('The notes file is too large.');
+    const incoming=parsePilotData(await file.text()), result=mergePilotData(sessions,incoming);
+    persist(result.sessions); render();
+    message(fileStatus,`Restored ${result.added} session(s); ${result.skipped} existing code(s) were kept unchanged.`);
+  } catch(error) { message(fileStatus,error.message,true); }
+  finally { importInput.value=''; }
+});
+
+window.addEventListener('storage',event=>{
+  if ((event.key===STORAGE_KEY && event.newValue!==storedText) || (event.key===null && storedText!==null)) {
+    blockStorage('Notes changed in another tab. Reload this page before making more changes.');
+  }
+});
+
+readInitial(); render();

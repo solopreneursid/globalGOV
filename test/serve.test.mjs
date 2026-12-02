@@ -29,6 +29,12 @@ test('the local preview serves the application and every imported module without
     assert.equal(response.status, 200, `${name} must be available for the browser to start the app`);
     assert.match(response.headers.get('content-type'), /^text\/javascript/);
   }
+  const pilot=await fetch(`${origin}/pilot.html`);
+  assert.equal(pilot.status,200);
+  const pilotScript=await fetch(`${origin}/pilot-app.mjs`);
+  assert.equal(pilotScript.status,200);
+  assert.equal((await fetch(`${origin}/pilot-data.mjs`)).status,200);
+  assert.equal((await fetch(`${origin}/pilot.css`)).status,200);
   assert.equal((await fetch(`${origin}/globalgov.sqlite`)).status, 404);
   assert.equal((await fetch(`${origin}/`, { method: 'POST' })).status, 405);
 });

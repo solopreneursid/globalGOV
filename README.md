@@ -4,6 +4,8 @@ A fresh start for an independent public-sector career intelligence platform. The
 
 This branch replaces the former application source. It is an early, limited implementation, not a complete global service. Isolated collections of the NYC Jobs public dataset have succeeded, but intermittent source failures have also occurred; sustained operation, production deployment, market priority and user outcomes remain unverified. People can search, optionally rank results using private preferences, find upcoming source dates, inspect attributed evidence, make their own requirements assessments, and maintain a browser-only application list. Newer accepted snapshots can highlight observed changes since a saved item was last reviewed. No private application status is retrieved from government sites. The application does not determine eligibility or guarantee that a listing is open.
 
+For the prepared user study, open `pilot.html` on the preview. It records coded, consented observations on the facilitator's device, with a user-controlled JSON download and restore. The file is not encrypted and includes anything typed; do not record names, contact details or sensitive information. This is a research aid, not evidence that any session has occurred.
+
 ## Run locally
 
 Install Node.js 24 or later; there are no runtime packages or service accounts.

@@ -63,7 +63,7 @@ export async function copyDatabase(sourcePath, destinationPath, expected) {
 }
 
 export function verifySite(site, expected) {
-  for (const file of ['index.html', 'style.css', 'app.mjs', 'dates.mjs', 'intelligence.mjs', 'backup.mjs', 'catalogue.json']) regularFile(join(site, file));
+  for (const file of ['index.html', 'style.css', 'app.mjs', 'dates.mjs', 'intelligence.mjs', 'backup.mjs', 'pilot.html', 'pilot.css', 'pilot-app.mjs', 'pilot-data.mjs', 'catalogue.json']) regularFile(join(site, file));
   const catalogue = JSON.parse(readFileSync(join(site, 'catalogue.json'), 'utf8'));
   if (catalogue.schemaVersion !== 2 || !Array.isArray(catalogue.sources) || catalogue.sources.length !== 1 ||
       !Array.isArray(catalogue.opportunities) || catalogue.opportunities.length !== expected.count) throw new Error('Built catalogue has an invalid record count or schema.');

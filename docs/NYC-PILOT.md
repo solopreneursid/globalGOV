@@ -8,7 +8,7 @@ Status: **prepared; no participants or outcomes have been recorded**. The founde
 - Recruit 5–8 adults currently interested in NYC public-sector work, aiming for varied search experience and devices. Participation is voluntary; a small convenience sample reveals problems but cannot establish population-wide performance.
 - Ask permission to take anonymous task notes. Do not request names, contact details, resumes, immigration status, disability information, actual eligibility details or application content in the study record. Do not submit an application on anyone's behalf. If compensation is offered, describe it before the session.
 - On the day of testing, select two comparable role-search tasks, A and B, each based on a real listing available in both products. Check the current official notice and record the public job reference, requirements and date as the answer key. Replace a withdrawn or materially changed listing; do not silently use an expired snapshot.
-- Alternate both task and product order: for example, participant 1 uses A on globalGOV and B on NYC Jobs; participant 2 uses A on NYC Jobs and B on globalGOV. Continue alternating. Use equivalent tasks rather than the identical posting twice.
+- Rotate both task and product order across four sessions: (1) A on globalGOV then B on NYC Jobs; (2) B on globalGOV then A on NYC Jobs; (3) A on NYC Jobs then B on globalGOV; (4) B on NYC Jobs then A on globalGOV. Repeat the sequence. Use equivalent tasks rather than the identical posting twice.
 
 ## Participant invitation
 
@@ -28,13 +28,15 @@ The founder may send this invitation through a channel they already use. This do
 
 ## Record per participant
 
-Use a coded ID such as P01. Record product order, device type (phone or computer), task IDs, completion yes/no, seconds, whether the official route was reached, whether the identified requirements and date matched the source, assistance needed, and short non-identifying feedback. Store only these anonymous observations. Never record private notes, application contents or personal qualifications.
+Use a coded ID such as P01. Record product order, device type, task IDs, completion yes/no, seconds, whether the official route was reached, whether the identified requirements and any stated date matched the source, assistance needed, and short non-identifying feedback. Treat the absence of a stated date as an observation to verify, not a made-up deadline. Never record private application contents or personal qualifications.
+
+The separate [NYC pilot notes page](https://rebuild-career-intelligence-hqventures-govexam-parity-preview.solopreneursid-proy.workers.dev/pilot.html) records these coded observations in browser storage on the current device. It does not send the notes to the site. Ask participants' permission first and do not enter names, contact details, resumes or other sensitive details; coded records in a small study may still be identifiable. Downloaded files are unencrypted and include anything typed. Keep a private copy: clearing browser data can erase the records. Use one tab while recording. Restore adds codes that are missing and leaves existing records unchanged. A lost file and cleared browser data cannot be recovered by globalGOV.
 
 ## Pilot decision
 
 Before collecting results, use these provisional decision rules:
 
-- **Continue testing:** at least five participants complete both products; at least four can identify an official route and correctly report the task's relevant source evidence on globalGOV without coaching; no unresolved serious source-trust or accessibility failure occurs.
+- **Continue testing:** at least five participants complete both products; among those participants, at least four can identify an official route and correctly report the task's relevant source evidence on globalGOV without coaching; no unresolved serious source-trust or accessibility failure occurs.
 - **Investigate:** globalGOV is slower or less accurate than the official site, people confuse the guide with an eligibility decision, source freshness causes errors, or users do not see a reason to return.
 - **Stop or change direction:** repeated tests show no meaningful user benefit, the official source is consistently easier, or reliable permitted data cannot be supplied within the cost boundary.
 
