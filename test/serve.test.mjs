@@ -35,6 +35,9 @@ test('the local preview serves the application and every imported module without
   assert.equal(pilotScript.status,200);
   assert.equal((await fetch(`${origin}/pilot-data.mjs`)).status,200);
   assert.equal((await fetch(`${origin}/pilot.css`)).status,200);
+  for (const name of ['life-guide.html','life-guide.css','life-guide.mjs','life-data.mjs','life-state.mjs']) {
+    assert.equal((await fetch(`${origin}/${name}`)).status,200, `${name} must be available to the guide`);
+  }
   assert.equal((await fetch(`${origin}/globalgov.sqlite`)).status, 404);
   assert.equal((await fetch(`${origin}/`, { method: 'POST' })).status, 405);
 });

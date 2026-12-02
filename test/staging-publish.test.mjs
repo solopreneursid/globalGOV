@@ -22,8 +22,12 @@ async function fixture(t) {
   return {root,cycle,packageDir,candidate};
 }
 function api(result){return new Response(JSON.stringify({success:true,result}),{headers:{'content-type':'application/json'}});}
-function mockCloudflare(candidate,{failProbe=false,failPilot=false,concurrent=false,failPost=false,changedBeforeUpload=false}={}) {
+function mockCloudflare(candidate,{failProbe=false,failPilot=false,failGuide=false,legacyWithoutGuide=false,partialGuide=false,concurrent=false,failPost=false,changedBeforeUpload=false}={}) {
   const oldAssets=structuredClone(candidate.assets); oldAssets['/app.mjs'].body='old application'; oldAssets['/app.mjs'].hash=digest('old application');
+  if (legacyWithoutGuide || partialGuide) {
+    for (const path of ['/life-guide.html','/life-guide.css','/life-guide.mjs','/life-data.mjs','/life-state.mjs']) delete oldAssets[path];
+    if (partialGuide) oldAssets['/life-guide.html']=candidate.assets['/life-guide.html'];
+  }
   const oldModules=[{name:'index.mjs',content_type:'application/javascript+module',content_base64:Buffer.from('old index').toString('base64')},{name:'preview-worker.mjs',content_type:'application/javascript+module',content_base64:Buffer.from('old worker').toString('base64')},{name:'preview-assets.mjs',content_type:'application/javascript+module',content_base64:Buffer.from(`export default ${JSON.stringify(oldAssets)};\n`).toString('base64')}];
   const old={id:'old-id',main_module:'index.mjs',compatibility_date:'2026-12-01',modules:oldModules};
   let latest={...old},posts=0,postBody; const probed=[];
@@ -45,6 +49,7 @@ function mockCloudflare(candidate,{failProbe=false,failPilot=false,concurrent=fa
       probed.push(u.pathname);
       if(failProbe&&latest.id!=='restored-id') {if(concurrent)latest={id:'another-id',annotations:{'workers/tag':'another'}};return new Response('unavailable',{status:503});}
       if(failPilot&&u.pathname==='/pilot-data.mjs'&&latest.id!=='restored-id') return new Response('incorrect pilot code');
+      if(failGuide&&u.pathname==='/life-data.mjs'&&latest.id!=='restored-id') return new Response('incorrect guide code');
       const assets=latest.id==='restored-id'?oldAssets:candidate.assets;
       return assets[u.pathname] ? new Response(assets[u.pathname].body) : new Response('',{status:404});
     }
@@ -58,7 +63,19 @@ test('publication validates a restored checkpoint and verifies the isolated host
   const result=await publishPreview({packageDir,checkpointDir:cycle.checkpoint,accountId,token:'test-token',commitSha,fetcher:mock.fetcher,wait:async()=>{}});
   assert.equal(result.deploymentId,'new-id'); assert.equal(result.rowCount,1); assert.equal(mock.posts(),1);
   assert.equal(mock.postBody().annotations['workers/commit_sha'],commitSha);
-  for(const path of ['/pilot.html','/pilot-app.mjs','/pilot-data.mjs']) assert.ok(mock.probed.includes(path));
+  for(const path of ['/pilot.html','/pilot-app.mjs','/pilot-data.mjs','/life-guide.html','/life-guide.css','/life-guide.mjs','/life-data.mjs','/life-state.mjs']) assert.ok(mock.probed.includes(path));
+});
+
+test('a failed guide probe restores a previous deployment that predates the guide',async t=>{
+  const {cycle,packageDir,candidate}=await fixture(t), mock=mockCloudflare(candidate,{failGuide:true,legacyWithoutGuide:true});
+  await assert.rejects(publishPreview({packageDir,checkpointDir:cycle.checkpoint,accountId,token:'test-token',commitSha,fetcher:mock.fetcher,wait:async()=>{}}),/previous preview was restored/);
+  assert.equal(mock.posts(),2);
+});
+
+test('an incomplete existing guide prevents an unsafe publication',async t=>{
+  const {cycle,packageDir,candidate}=await fixture(t), mock=mockCloudflare(candidate,{partialGuide:true});
+  await assert.rejects(publishPreview({packageDir,checkpointDir:cycle.checkpoint,accountId,token:'test-token',commitSha,fetcher:mock.fetcher,wait:async()=>{}}),/cannot be verified for rollback/);
+  assert.equal(mock.posts(),0);
 });
 
 test('incorrect hosted pilot code triggers a verified rollback',async t=>{
