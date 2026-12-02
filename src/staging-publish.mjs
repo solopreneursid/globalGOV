@@ -111,6 +111,8 @@ export async function publishPreview({ packageDir, checkpointDir, accountId, tok
   const tag=`globalgov-${randomUUID()}`;
   const config={main_module:'index.mjs',compatibility_date:old.compatibility_date,env:{},modules:candidate.modules,
     annotations:{'workers/commit_sha':commitSha,'workers/tag':tag,'workers/message':'Validated globalGOV staging refresh'}};
+  const beforeUpload=await api('GET','/latest');
+  if (beforeUpload.id!==old.id) throw new Error('The staging preview changed during preparation; publication was stopped.');
   let attempted=false;
   try {
     attempted=true;

@@ -22,7 +22,7 @@ async function fixture(t) {
   return {root,cycle,packageDir,candidate};
 }
 function api(result){return new Response(JSON.stringify({success:true,result}),{headers:{'content-type':'application/json'}});}
-function mockCloudflare(candidate,{failProbe=false,concurrent=false,failPost=false}={}) {
+function mockCloudflare(candidate,{failProbe=false,concurrent=false,failPost=false,changedBeforeUpload=false}={}) {
   const oldAssets=structuredClone(candidate.assets); oldAssets['/app.mjs'].body='old application'; oldAssets['/app.mjs'].hash=digest('old application');
   const oldModules=[{name:'index.mjs',content_type:'application/javascript+module',content_base64:Buffer.from('old index').toString('base64')},{name:'preview-worker.mjs',content_type:'application/javascript+module',content_base64:Buffer.from('old worker').toString('base64')},{name:'preview-assets.mjs',content_type:'application/javascript+module',content_base64:Buffer.from(`export default ${JSON.stringify(oldAssets)};\n`).toString('base64')}];
   const old={id:'old-id',main_module:'index.mjs',compatibility_date:'2026-12-01',modules:oldModules};
@@ -31,7 +31,10 @@ function mockCloudflare(candidate,{failProbe=false,concurrent=false,failPost=fal
     const u=new URL(url);
     if(u.hostname==='api.cloudflare.com') {
       assert.match(u.pathname,/\/workers\/workers\/hqventures-govexam-parity-preview\/previews\/rebuild-career-intelligence\/deployments/);
-      if(options.method==='GET') return api(u.searchParams.has('include')?old:latest);
+      if(options.method==='GET') {
+        if(u.searchParams.has('include')) { if(changedBeforeUpload) latest={id:'another-id',annotations:{'workers/tag':'another'}}; return api(old); }
+        return api(latest);
+      }
       if(options.method==='POST') {
         posts++; const payload=JSON.parse(options.body); assert.deepEqual(payload.env,{});
         if(posts===1) { if(failPost) throw new Error('connection lost'); postBody=payload; latest={id:'new-id',annotations:payload.annotations}; return api({id:'new-id'}); }
@@ -73,6 +76,12 @@ test('an intervening preview update observed before rollback is not overwritten'
   const {cycle,packageDir,candidate}=await fixture(t), mock=mockCloudflare(candidate,{failProbe:true,concurrent:true});
   await assert.rejects(publishPreview({packageDir,checkpointDir:cycle.checkpoint,accountId,token:'test-token',commitSha,fetcher:mock.fetcher,wait:async()=>{}}),/no rollback was attempted/);
   assert.equal(mock.posts(),1);
+});
+
+test('an intervening preview update observed before upload stops publication',async t=>{
+  const {cycle,packageDir,candidate}=await fixture(t), mock=mockCloudflare(candidate,{changedBeforeUpload:true});
+  await assert.rejects(publishPreview({packageDir,checkpointDir:cycle.checkpoint,accountId,token:'test-token',commitSha,fetcher:mock.fetcher,wait:async()=>{}}),/preview changed during preparation/);
+  assert.equal(mock.posts(),0);
 });
 
 test('a failed upload does not retry or replace the previous deployment',async t=>{
