@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>NYC pilot notes — globalGOV</title>
+  <link rel="stylesheet" href="./pilot.css">
+  <script type="module" src="./pilot-app.mjs"></script>
+</head>
+<body>
+<a class="skip" href="#sessions">Skip to session notes</a>
+<header><div class="shell header-row"><a class="brand" href="./">global<span>GOV</span></a><span>NYC PILOT · FACILITATOR WORKSPACE</span></div></header>
+<main class="shell">
+  <section class="intro" aria-labelledby="page-title">
+    <p class="eyebrow">A SMALL TEST WITH REAL JOBSEEKERS</p>
+    <h1 id="page-title">Learn what helps<br><em>people move forward.</em></h1>
+    <p>Compare globalGOV with the official NYC jobs site, then record what happened. Aim for 5–8 voluntary sessions.</p>
+    <div class="intro-links"><a href="./" target="_blank" rel="noopener noreferrer">Open globalGOV preview <span aria-hidden="true">↗</span></a><a href="https://cityjobs.nyc.gov/jobs" target="_blank" rel="noopener noreferrer">Open NYC jobs <span aria-hidden="true">↗</span></a></div>
+  </section>
+
+  <aside class="privacy-note"><strong>Keep this study private.</strong> Ask permission before taking coded notes. Do not enter names, contact details, resumes, application content or personal qualifications. Records stay in this browser on this device; they are not sent to globalGOV. Clearing browser data can erase them. Downloads include anything you type.</aside>
+
+  <section class="panel steps" aria-labelledby="prepare-title">
+    <div class="section-title"><div><p class="eyebrow">01 · PREPARE</p><h2 id="prepare-title">Before each session</h2></div><span class="tag">ABOUT 15 MINUTES</span></div>
+    <ol><li>Choose two comparable NYC role-search scenarios, A and B. Confirm each example and its requirements on the official site the day of the session.</li><li>Ask the participant to find the role, identify the official application route and check one qualification and any stated date. Stop before applying.</li><li>Use the four orders below in rotation. Time each task, avoid coaching and record uncertainty honestly.</li></ol>
+    <div class="orders" aria-label="Suggested task orders"><p><strong>1</strong> A on globalGOV → B on NYC</p><p><strong>2</strong> B on globalGOV → A on NYC</p><p><strong>3</strong> A on NYC → B on globalGOV</p><p><strong>4</strong> B on NYC → A on globalGOV</p></div>
+    <p class="muted">Use P01, P02 and so on as codes. This small convenience sample can reveal problems; it cannot prove which product is better for everyone.</p>
+  </section>
+
+  <section id="sessions" class="panel" aria-labelledby="sessions-title">
+    <div class="section-title"><div><p class="eyebrow">02 · RECORD</p><h2 id="sessions-title">Session notes</h2></div><span class="tag">SAVED ON THIS DEVICE</span></div>
+    <p>Use one record per participant. Leave anything you did not check as “Not checked.” Use only one tab while recording.</p>
+    <p id="storage-status" class="notice" role="status" aria-live="polite">Checking local storage…</p>
+    <form id="pilot-form">
+      <div class="form-grid three">
+        <label>Participant code<input id="participant-id" name="participant-id" required pattern="P(0[1-9]|[1-9][0-9])" maxlength="3" placeholder="P01" autocomplete="off"><small>Use P01–P99, not a name.</small></label>
+        <label>Device<select id="device"><option value="unknown">Not recorded</option><option value="phone">Phone</option><option value="computer">Computer</option><option value="tablet">Tablet</option></select></label>
+        <label>Task order<select id="sequence" required><option value="">Choose an order</option><option value="ga-ob">1 · A globalGOV, then B NYC</option><option value="gb-oa">2 · B globalGOV, then A NYC</option><option value="oa-gb">3 · A NYC, then B globalGOV</option><option value="ob-ga">4 · B NYC, then A globalGOV</option></select></label>
+      </div>
+      <div class="form-grid three">
+        <label>Task A job reference <span class="optional">· optional</span><input id="task-a" inputmode="numeric" pattern="[0-9]{1,30}" maxlength="30" placeholder="Public job reference"><small>Use the public NYC job reference only.</small></label>
+        <label>Task B job reference <span class="optional">· optional</span><input id="task-b" inputmode="numeric" pattern="[0-9]{1,30}" maxlength="30" placeholder="Different public reference"></label>
+        <label>Examples checked on <span class="optional">· optional</span><input id="checked-on" type="date"><small>Confirm both listings on the official site on the session day.</small></label>
+      </div>
+      <div class="outcome-grid">
+        <fieldset><legend>globalGOV task</legend>
+          <label>Task completed?<select id="g-completed"><option value="unknown">Not checked</option><option value="yes">Yes</option><option value="no">No</option></select></label>
+          <label>Reached official application route?<select id="g-route"><option value="unknown">Not checked</option><option value="yes">Yes</option><option value="no">No</option></select></label>
+          <label>Requirements and date matched the source?<select id="g-evidence"><option value="unknown">Not checked</option><option value="yes">Yes</option><option value="no">No</option></select></label>
+          <label>Needed help?<select id="g-help"><option value="unknown">Not checked</option><option value="yes">Yes</option><option value="no">No</option></select></label>
+          <label>Time in seconds <span class="optional">· optional</span><input id="g-seconds" type="number" min="1" max="3600" step="1" inputmode="numeric" placeholder="e.g. 120"></label>
+        </fieldset>
+        <fieldset><legend>Official NYC task</legend>
+          <label>Task completed?<select id="o-completed"><option value="unknown">Not checked</option><option value="yes">Yes</option><option value="no">No</option></select></label>
+          <label>Reached official application route?<select id="o-route"><option value="unknown">Not checked</option><option value="yes">Yes</option><option value="no">No</option></select></label>
+          <label>Requirements and date matched the source?<select id="o-evidence"><option value="unknown">Not checked</option><option value="yes">Yes</option><option value="no">No</option></select></label>
+          <label>Needed help?<select id="o-help"><option value="unknown">Not checked</option><option value="yes">Yes</option><option value="no">No</option></select></label>
+          <label>Time in seconds <span class="optional">· optional</span><input id="o-seconds" type="number" min="1" max="3600" step="1" inputmode="numeric" placeholder="e.g. 120"></label>
+        </fieldset>
+      </div>
+      <div class="form-grid two"><label>Serious trust or accessibility issue observed?<select id="issue"><option value="unknown">Not checked</option><option value="yes">Yes — investigate</option><option value="no">No issue observed</option></select></label>
+      <label>Non-identifying feedback <span class="optional">· optional</span><textarea id="note" maxlength="400" rows="3" placeholder="Describe the product issue, without personal details."></textarea><small>Do not include names or personal circumstances.</small></label></div>
+      <label class="checkbox"><input id="consent" type="checkbox" required> I asked the participant for permission to take coded notes.</label>
+      <div class="actions"><button id="save-session" type="submit">Save session</button><button id="cancel-edit" class="secondary" type="button" hidden>Cancel editing</button></div>
+      <p id="form-status" class="form-status" role="status" aria-live="polite"></p>
+    </form>
+  </section>
+
+  <section class="panel" aria-labelledby="results-title">
+    <div class="section-title"><div><p class="eyebrow">03 · REVIEW</p><h2 id="results-title">What you observed</h2></div><span class="tag">EXPLORATORY ONLY</span></div>
+    <div class="metrics"><div><strong id="metric-recorded">0</strong><span>Sessions recorded</span></div><div><strong id="metric-both">0</strong><span>Completed both tasks</span></div><div><strong id="metric-qualified">0</strong><span>Among both: globalGOV correct and unassisted</span></div><div><strong id="metric-issues">0</strong><span>Serious issues reported</span></div></div>
+    <p id="review-note" class="muted">Record both successes and problems. Unknown answers are not counted as successes.</p>
+    <p id="timing-summary" class="muted">Comparable times require recorded examples and check date, with both tasks correct, completed without help and timed.</p>
+    <div id="session-list" class="session-list" aria-live="polite"></div>
+    <div class="file-controls"><button id="export-pilot" class="secondary" type="button">Download coded notes</button><label for="import-pilot">Restore a previous notes file</label><input id="import-pilot" type="file" accept=".json,application/json"><p>Restoring adds new codes only; existing records stay unchanged. Files are not encrypted.</p></div>
+    <p id="file-status" class="form-status" role="status" aria-live="polite"></p>
+    <div class="decision"><strong>Discuss the findings before deciding.</strong><p>The provisional threshold is five participants completing both tasks and four correctly finding the official route and evidence on globalGOV without help, with no unresolved serious issue. Compare times and errors too. This is a guide for continued testing, not a claim of market demand.</p></div>
+  </section>
+</main>
+<footer><div class="shell">globalGOV · NYC pilot notes stay on this device</div></footer>
+</body>
+</html>

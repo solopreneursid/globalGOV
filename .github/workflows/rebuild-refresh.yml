@@ -1,0 +1,102 @@
+name: globalGOV verified refresh
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+    inputs:
+      seed_run_id:
+        description: First run only — trusted globalgov-seed-history artifact run ID
+        type: string
+        required: false
+      seed_database_sha256:
+        description: First run only — SHA-256 of the trusted seed database
+        type: string
+        required: false
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: globalgov-rebuild-refresh
+  cancel-in-progress: false
+jobs:
+  candidate:
+    # The schedule can run only after this workflow reaches the default branch.
+    # Keep it dormant until shared storage usage and the recovery plan are verified.
+    if: github.event_name == 'workflow_dispatch' || vars.GLOBALGOV_REFRESH_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Find the latest trusted successful run
+        id: previous
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SEED_RUN_ID: ${{ inputs.seed_run_id }}
+          SEED_DATABASE_SHA: ${{ inputs.seed_database_sha256 }}
+        run: node scripts/find-previous-run.mjs
+      - name: Download its checkpoint
+        if: steps.previous.outputs.previous != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIOUS_RUN: ${{ steps.previous.outputs.previous }}
+        run: gh run download "$PREVIOUS_RUN" --name globalgov-refresh-checkpoint --dir "$RUNNER_TEMP/previous-checkpoint"
+      - name: Download and verify the explicit history seed
+        if: steps.previous.outputs.seed_run != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SEED_RUN: ${{ steps.previous.outputs.seed_run }}
+          SEED_DATABASE_SHA: ${{ steps.previous.outputs.seed_sha }}
+        run: |
+          gh run download "$SEED_RUN" --repo solopreneursid/globalGOV --name globalgov-seed-history --dir "$RUNNER_TEMP/previous-checkpoint"
+          node scripts/verify-seed.mjs "$RUNNER_TEMP/previous-checkpoint"
+      - name: Prepare and verify the next candidate
+        run: node scripts/prepare-cycle.mjs --previous "$RUNNER_TEMP/previous-checkpoint" "$RUNNER_TEMP/globalgov-cycle"
+      - name: Bound checkpoint storage
+        run: |
+          node --input-type=module <<'NODE'
+          import { statSync } from 'node:fs';
+          import { join } from 'node:path';
+          const size = statSync(join(process.env.RUNNER_TEMP, 'globalgov-cycle', 'checkpoint', 'globalgov.sqlite')).size;
+          if (size > 32 * 1024 * 1024) throw new Error('Checkpoint exceeds the 32 MiB scheduling budget.');
+          console.log(`Checkpoint database: ${size} bytes.`);
+          NODE
+      - name: Store the validated checkpoint for the next run
+        uses: actions/upload-artifact@v4
+        with:
+          name: globalgov-refresh-checkpoint
+          path: ${{ runner.temp }}/globalgov-cycle/checkpoint/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Download the stored checkpoint for publication validation
+        if: vars.GLOBALGOV_STAGING_PUBLISH_ENABLED == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: globalgov-refresh-checkpoint
+          path: ${{ runner.temp }}/publication-checkpoint
+      - name: Select the verified site
+        if: vars.GLOBALGOV_STAGING_PUBLISH_ENABLED == 'true'
+        run: |
+          node --input-type=module <<'NODE' >> "$GITHUB_ENV"
+          import { currentGeneration } from './src/refresh.mjs';
+          import { join } from 'node:path';
+          const current = currentGeneration(join(process.env.RUNNER_TEMP, 'globalgov-cycle', 'state'));
+          if (!current) throw new Error('No verified source generation was produced.');
+          console.log(`GLOBALGOV_SITE=${current.site}`);
+          NODE
+      - name: Package the isolated preview
+        if: vars.GLOBALGOV_STAGING_PUBLISH_ENABLED == 'true'
+        run: node scripts/build-preview-worker.mjs "$GLOBALGOV_SITE" "$RUNNER_TEMP/globalgov-preview-worker" --text-assets
+      - name: Publish and verify the isolated staging preview
+        if: vars.GLOBALGOV_STAGING_PUBLISH_ENABLED == 'true'
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.GLOBALGOV_CF_ACCOUNT_ID }}
+          GLOBALGOV_PREVIEW_TOKEN: ${{ secrets.GLOBALGOV_PREVIEW_TOKEN }}
+        run: node scripts/publish-preview.mjs "$RUNNER_TEMP/globalgov-preview-worker" "$RUNNER_TEMP/publication-checkpoint"
+      - name: Describe the unpublished result
+        if: vars.GLOBALGOV_STAGING_PUBLISH_ENABLED != 'true'
+        run: |
+          echo 'A verified refresh candidate and checkpoint were created.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Staging publication is disabled; the hosted preview was not updated.' >> "$GITHUB_STEP_SUMMARY"

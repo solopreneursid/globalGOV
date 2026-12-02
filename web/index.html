@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explore public-sector opportunities and understand what to check before you apply.">
+  <meta name="robots" content="noindex, nofollow">
+  <title>globalGOV — Find work that serves</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to opportunities</a>
+<header class="site-header"><div class="shell header-inner">
+  <a class="brand" href="#top" aria-label="globalGOV home"><span class="brand-mark" aria-hidden="true">g<span>.</span></span><span>global<span>GOV</span></span></a>
+  <nav aria-label="Main navigation"><a href="#main">Explore</a><a href="#my-list">My list <span id="saved-count" class="count">0</span></a><a href="#how">How it works</a></nav>
+</div></header>
+<main id="top">
+<section class="hero"><div class="shell hero-inner"><div class="hero-copy">
+  <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> Public-sector career discovery</p>
+  <h1>Find work that <em>serves.</em></h1>
+  <p class="hero-text">Explore opportunities, understand what to check, and take your next step with confidence.</p>
+  <form id="search-form" class="search-box" role="search">
+    <label class="sr-only" for="search">Search by role, agency, category or place</label>
+    <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m16 16 4.5 4.5"></path></svg>
+    <input id="search" type="search" placeholder="Role, agency, category or place" autocomplete="off">
+    <button type="submit">Explore</button>
+  </form>
+  <p class="hero-note">Free to explore. Always check details with the official source.</p>
+</div><div class="hero-art" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="orbital-core"><span>work with</span><strong>purpose.</strong></div><div class="art-badge badge-one"><span>✳</span> Find your path</div><div class="art-badge badge-two"><span>✓</span> Go to the source</div></div></div></section>
+<section id="main" class="workspace shell" tabindex="-1">
+  <div class="section-heading"><div><p class="section-kicker">YOUR NEXT STEP</p><h2>Explore opportunities</h2><p>Clear information to help you decide where to look next.</p></div><button id="reset" class="text-button" type="button">Clear filters</button></div>
+  <p id="list-status" class="callout" role="status" aria-live="polite" hidden></p>
+  <details class="preference-panel"><summary>Personalize your results <span>Optional · stays on this device</span></summary>
+    <p>Move matching roles nearer the top. This does not check eligibility or hide other opportunities.</p>
+    <form id="preferences-form" class="preference-form">
+      <label>Roles or interests <input id="interests" maxlength="200" placeholder="For example: analyst, health"></label>
+      <label>Preferred place <input id="preferred-location" maxlength="100" placeholder="For example: Brooklyn"></label>
+      <label>Working pattern <select id="preferred-employment"><option value="">Any pattern</option><option value="Full-time">Full-time</option><option value="Part-time">Part-time</option></select></label>
+      <div class="preference-actions"><button class="secondary" type="submit">Save preferences</button><button id="clear-preferences" class="text-button" type="button">Clear preferences</button></div>
+    </form><p id="preference-status" class="preference-status" aria-live="polite"></p>
+  </details>
+  <div class="filter-bar" aria-label="Filter opportunities"><label>Location <select id="country"><option value="">All available locations</option></select></label><label>Source date <select id="deadline"><option value="">Any date</option><option value="upcoming">Today through 7 days ahead, soonest first (NYC)</option><option value="known">Recognized date provided</option><option value="unknown">No recognized date</option></select></label><label>View <select id="view"><option value="all">All opportunities</option><option value="saved">My saved opportunities</option></select></label></div>
+  <div class="results-top"><p id="result-count" aria-live="polite">Loading opportunities…</p><p id="source-summary">Checking sources…</p></div>
+  <div class="content-layout"><div><div id="results" class="results" aria-live="polite"></div><button id="more" class="secondary more" type="button" hidden>Show more opportunities</button></div>
+  <aside class="side-column"><div class="side-card"><div class="side-icon" aria-hidden="true">✳</div><h3>Make a thoughtful move</h3><p>Requirements vary. Read the original information and confirm your eligibility before applying.</p><a href="#how">See how globalGOV works</a></div><div class="side-note"><strong>Small start, honest coverage.</strong><p>Locations appear here only after a source has been checked and a collection has succeeded.</p></div></aside></div>
+</section>
+<section class="portal-section" aria-labelledby="portal-heading"><div class="shell"><p class="section-kicker">EXPLORE DIRECTLY</p><h2 id="portal-heading">Start with an official source.</h2><p class="portal-intro">These links take you to government websites. They are not part of our collected catalogue, and each covers only some opportunities in its country.</p><div class="portal-grid">
+  <article class="portal"><p>Brazil</p><h3>Federal public service</h3><span>Information about federal competitions and recruitment.</span><a href="https://www.gov.br/servidor/pt-br/acesso-a-informacao/gestao-de-pessoas/concursos-publicos-e-provimento-de-pessoal" target="_blank" rel="noopener noreferrer">Visit Portal do Servidor</a></article>
+  <article class="portal"><p>France</p><h3>Public-sector opportunities</h3><span>Search listings published on Choisir le service public.</span><a href="https://choisirleservicepublic.gouv.fr/nos-offres/" target="_blank" rel="noopener noreferrer">Visit Choisir le service public</a></article>
+  <article class="portal"><p>India</p><h3>UPSC examinations</h3><span>Examination notices from the Union Public Service Commission.</span><a href="https://www.upsc.gov.in/exam-notification/" target="_blank" rel="noopener noreferrer">Visit UPSC notices</a></article>
+  <article class="portal"><p>South Africa</p><h3>Public service vacancies</h3><span>Vacancy circulars for public service departments.</span><a href="https://www.dpsa.gov.za/newsroom/psvc/" target="_blank" rel="noopener noreferrer">Visit the vacancy circular</a></article>
+  <article class="portal"><p>Spain</p><h3>Public employment calls</h3><span>Search selected government recruitment announcements.</span><a href="https://administracion.gob.es/empleopublico/resultados-empleo" target="_blank" rel="noopener noreferrer">Visit the public employment search</a></article>
+</div><p class="portal-note">Available languages and accessibility vary by website. Confirm each opportunity and deadline with the recruiting organization.</p></div></section>
+<section id="my-list" class="list-section"><div class="shell list-inner"><div><p class="section-kicker">YOUR SPACE</p><h2>Keep track, your way.</h2><p>Save opportunities and add notes as you go. Your list stays in this browser on this device.</p><button id="show-saved" class="secondary" type="button">View my list</button>
+<details class="backup-controls"><summary>Back up or restore your list</summary>
+<p>A backup includes your notes and self-assessments. It is not encrypted, so keep the file private. Restore adds missing entries and keeps entries already on this device unchanged.</p>
+<div class="backup-actions"><button id="export-list" class="secondary" type="button">Download backup</button>
+<label for="import-list">Choose a backup to restore</label><input id="import-list" type="file" accept=".json,application/json"></div>
+<p id="backup-status" role="status" aria-live="polite"></p></details></div><div class="privacy-card"><span aria-hidden="true">✦</span><div><strong>Private by design</strong><p>No account needed. Clearing browser data can remove your saved list.</p></div></div></div></section>
+<section id="how" class="how shell"><p class="section-kicker">GOOD TO KNOW</p><h2>A clearer path to public service.</h2><div class="how-grid"><article><span>01</span><h3>Discover</h3><p>Explore opportunities from supported official sources. Coverage is limited to the sources shown.</p></article><article><span>02</span><h3>Understand</h3><p>Read the available requirements, dates and source observations. Missing information stays marked as unknown.</p></article><article><span>03</span><h3>Take the next step</h3><p>Visit the official portal to confirm the details and apply. Only the recruiting organization can decide eligibility.</p></article></div></section>
+</main>
+<footer><div class="shell footer-inner"><div><div class="brand footer-brand"><span class="brand-mark" aria-hidden="true">g<span>.</span></span><span>global<span>GOV</span></span></div><p>Public-sector careers, made clearer.</p></div><div><strong>Built on public information</strong><p>Independent of any government. Sources may update after our last check.</p></div></div></footer>
+</body></html>
