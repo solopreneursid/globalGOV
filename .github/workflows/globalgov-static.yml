@@ -84,8 +84,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '26'
+      - name: Determine whether the legacy preview needs publication
+        id: migration-scope
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node .github/scripts/rebuild-bootstrap-scope.mjs
       - name: Verify dedicated existing preview target and deployment budget
         id: preflight
+        if: steps.migration-scope.outputs.skip_legacy_publish != 'true'
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.GLOBALGOV_CF_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.GLOBALGOV_PAGES_TOKEN }}
@@ -97,14 +103,14 @@ jobs:
           cat "$RUNNER_TEMP/preflight.json"
           node --input-type=module -e 'import {readFileSync} from "node:fs"; const r=JSON.parse(readFileSync(process.env.RUNNER_TEMP+"/preflight.json")); console.log("due="+(!["schedule","workflow_run"].includes(process.env.GITHUB_EVENT_NAME)||r.refreshDue===true)); console.log("mode="+r.mode)' >> "$GITHUB_OUTPUT"
       - name: Verify source and build complete noindex static snapshot
-        if: steps.preflight.outputs.due == 'true'
+        if: steps.migration-scope.outputs.skip_legacy_publish != 'true' && steps.preflight.outputs.due == 'true'
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.GLOBALGOV_CF_ACCOUNT_ID }}
           GLOBALGOV_D1_READ_TOKEN: ${{ secrets.GLOBALGOV_D1_READ_TOKEN }}
           GLOBALGOV_BUILD_RELEASE_CANDIDATE: "true"
         run: node apps/govexam-radar/static-build.mjs d1 "$RUNNER_TEMP/globalgov-static"
       - name: Atomically upload authorized static-only target
-        if: steps.preflight.outputs.due == 'true'
+        if: steps.migration-scope.outputs.skip_legacy_publish != 'true' && steps.preflight.outputs.due == 'true'
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.GLOBALGOV_CF_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.GLOBALGOV_PAGES_TOKEN }}
@@ -120,7 +126,7 @@ jobs:
           npx --yes wrangler@4.79.0 pages deploy "$target" --project-name globalgov-static --branch "$branch" --commit-hash "$GITHUB_SHA" --commit-message "globalGOV ${GITHUB_EVENT_NAME} run ${GITHUB_RUN_ID}" --commit-dirty=true
       - name: Verify published static assets and security headers
         id: publish
-        if: steps.preflight.outputs.due == 'true'
+        if: steps.migration-scope.outputs.skip_legacy_publish != 'true' && steps.preflight.outputs.due == 'true'
         env:
           RELEASE_MODE: ${{ steps.preflight.outputs.mode }}
         run: |
