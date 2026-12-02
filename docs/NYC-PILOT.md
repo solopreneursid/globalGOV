@@ -10,6 +10,17 @@ Status: **prepared; no participants or outcomes have been recorded**. The founde
 - On the day of testing, select two comparable role-search tasks, A and B, each based on a real listing available in both products. Check the current official notice and record the public job reference, requirements and date as the answer key. Replace a withdrawn or materially changed listing; do not silently use an expired snapshot.
 - Rotate both task and product order across four sessions: (1) A on globalGOV then B on NYC Jobs; (2) B on globalGOV then A on NYC Jobs; (3) A on NYC Jobs then B on globalGOV; (4) B on NYC Jobs then A on globalGOV. Repeat the sequence. Use equivalent tasks rather than the identical posting twice.
 
+### Candidate task pair
+
+On 2 December 2026, both of these Manhattan Office of Management and Budget roles appeared in the globalGOV snapshot and the [NYC official job-search listing](https://a127-legacy-jobs.nyc.gov/psc/nycjobs/EMPLOYEE/HRMS/c/HRS_HRAM_FL.HRS_CG_SEARCH_FL.GBL?Action=U&Page=HRS_APP_SCHJOB_FL). They are possible examples, not confirmed current vacancies or proven equivalent tasks. Before **each** session, find both exact references on the official NYC site, verify their full notices, dates and application routes, and replace either example if unavailable or materially changed.
+
+| Task | Facilitator reference | Neutral prompt |
+| --- | --- | --- |
+| A | `813376` — Analyst, DOE Expense | Find the Manhattan OMB analyst role working on education expenses. Identify a minimum qualification, the stated application date and where to begin the official application. |
+| B | `813085` — Analyst, Applications Development | Find the Manhattan OMB analyst role working on applications development. Identify a minimum qualification, the stated application date and where to begin the official application. |
+
+Do not give participants the reference numbers unless the scenario requires it. The snapshot showed a degree among the minimum qualifications for both roles, with source dates of 29 January and 24 January 2027 respectively; other requirements appear in the full descriptions. These are dated observations, not the answer key for a future session. Use the current official notices as the answer key and assess whether the different specialties create an unfair comparison.
+
 ## Participant invitation
 
 > I’m testing a new way to explore NYC public-sector jobs. Would you be willing to spend about 15 minutes comparing it with the official NYC jobs site? Participation is voluntary. I’ll record only anonymous task results and feedback; please don’t share your resume, private application details or other sensitive information. You won’t need to submit an application.

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { createReadStream, lstatSync, readFileSync } from 'node:fs';
+import { createReadStream, existsSync, lstatSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -10,6 +10,12 @@ export async function verifySeed({ checkpointDir, expectedSha } = {}) {
   for (const [path,limit] of [[manifestPath,4096],[databasePath,MAX_DATABASE_BYTES]]) {
     const stat=lstatSync(path);
     if (!stat.isFile() || stat.size<1 || stat.size>limit) throw new Error('Seed checkpoint contains a missing, invalid or oversized file.');
+  }
+  for (const suffix of ['-wal','-shm']) {
+    const path=databasePath+suffix;
+    if (!existsSync(path)) continue;
+    const stat=lstatSync(path);
+    if (!stat.isFile() || (suffix==='-wal' && stat.size!==0)) throw new Error('Seed checkpoint requires additional SQLite journal data.');
   }
   let manifest;
   try { manifest=JSON.parse(readFileSync(manifestPath,'utf8')); } catch { throw new Error('Seed checkpoint manifest is invalid.'); }
