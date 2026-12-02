@@ -1,6 +1,6 @@
 # globalGOV
 
-A fresh start for an independent public-sector career intelligence platform. The goal is to help people discover opportunities, understand publicly available requirements and take the next step through official channels. See [the architecture](docs/ARCHITECTURE.md), [source registry](docs/SOURCES.md), [NYC pilot](docs/NYC-PILOT.md), [market decision](docs/MARKET-DECISION.md), and [release status](docs/RELEASE-STATUS.md).
+A fresh start for an independent public-sector career intelligence platform. The goal is to help people discover opportunities, understand publicly available requirements and take the next step through official channels. See [the product direction](docs/PRODUCT-DIRECTION.md), [architecture](docs/ARCHITECTURE.md), [source registry](docs/SOURCES.md), [NYC pilot](docs/NYC-PILOT.md), [market decision](docs/MARKET-DECISION.md), and [release status](docs/RELEASE-STATUS.md).
 
 This branch replaces the former application source. It is an early, limited implementation, not a complete global service. Isolated collections of the NYC Jobs public dataset have succeeded, but intermittent source failures have also occurred; sustained operation, production deployment, market priority and user outcomes remain unverified. People can search, optionally rank results using private preferences, find upcoming source dates, inspect attributed evidence, make their own requirements assessments, and maintain a browser-only application list. Newer accepted snapshots can highlight observed changes since a saved item was last reviewed. No private application status is retrieved from government sites. The application does not determine eligibility or guarantee that a listing is open.
 
@@ -19,6 +19,8 @@ npm run serve
 Open `http://127.0.0.1:4173`. With no successful source collection the catalogue is intentionally empty. `dist/` is a disposable static build; `var/` contains the SQLite collection database and is excluded from Git. The browser loads a compact search index, then requests the relevant public notice details only when an opportunity is opened. Preferences, saved items, assessments and notes stay in that browser; clearing browser storage can erase them. No profile or notes are sent to the source or included in the public catalogue.
 
 Use **Back up or restore your list** to download a JSON copy of saved opportunities, private notes, self-assessments and change-tracking baselines. The file is not encrypted; store it privately. Restore adds entries missing from the current browser and leaves existing entries unchanged. The backup does not include search preferences or the source catalogue. It cannot restore data if no backup was saved, and it does not synchronize devices. Backups are limited to 2,000 entries and 5 MiB.
+
+Use one tab when editing a list. If another tab's changes are detected, the page stops saving that list and asks you to copy unsaved text before reloading. It also refuses to overwrite a list it cannot read. The check is not an atomic lock, cannot coordinate older versions of the app or simultaneously racing writes, and is not a replacement for a private backup.
 
 ## Collect from the candidate source
 

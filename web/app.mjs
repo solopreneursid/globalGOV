@@ -5,17 +5,50 @@ import { normalizePreferences, hasPreferences, rankOpportunity, makeBaseline, co
 const $ = (selector) => document.querySelector(selector);
 const LIST_KEY = 'globalgov.career-list.v1';
 const PREFERENCES_KEY = 'globalgov.preferences.v1';
+const unreadableList = 'Your saved list could not be read safely. Existing data was not changed. Check browser storage before continuing.';
+const changedList = 'Your list changed in another tab. Copy any unsaved text, then reload this page before making changes.';
 const PAGE = 20;
 const DETAIL_LIMIT = 131072;
 const detailCache = new Map();
 let catalogue = { sources: [], opportunities: [] };
 let catalogueAvailable = false;
-let saved = Object.fromEntries(Object.entries(readObject(LIST_KEY)).filter(([,value]) => value && typeof value === 'object' && !Array.isArray(value)));
+const initialList = readInitialList();
+let saved = initialList.saved;
+let storedListText = initialList.text;
+let listBlocked = Boolean(initialList.issue);
+let listIssue = initialList.issue;
 let preferences = normalizePreferences(readObject(PREFERENCES_KEY));
 let search = '';
 let shown = PAGE;
 let storageWarningShown = false;
 
+function readInitialList() {
+  try {
+    const text = localStorage.getItem(LIST_KEY);
+    const value = text === null ? {} : JSON.parse(text);
+    if (!value || typeof value !== 'object' || Array.isArray(value) ||
+        Object.values(value).some(entry => !entry || typeof entry !== 'object' || Array.isArray(entry))) throw new Error('Invalid list');
+    return { saved:value, text, issue:'' };
+  } catch { return { saved:{}, text:null, issue:unreadableList }; }
+}
+function showListIssue(message) {
+  const status = $('#list-status');
+  status.textContent = message;
+  status.hidden = !message;
+}
+function blockList(message) {
+  listBlocked = true;
+  listIssue = message;
+  showListIssue(message);
+  $('#saved-count').textContent = '—';
+}
+function listIsCurrent() {
+  if (listBlocked) { showListIssue(listIssue); return false; }
+  try {
+    if (localStorage.getItem(LIST_KEY) !== storedListText) { blockList(changedList); return false; }
+    return true;
+  } catch { blockList(unreadableList); return false; }
+}
 function readObject(key) {
   try {
     const parsed = JSON.parse(localStorage.getItem(key) || '{}');
@@ -30,8 +63,18 @@ function currentStoredList() {
   return parsed;
 }
 function persist(key, value) {
-  try { localStorage.setItem(key, JSON.stringify(value)); return true; }
+  if (key === LIST_KEY && !listIsCurrent()) return false;
+  try {
+    const text = JSON.stringify(value);
+    localStorage.setItem(key, text);
+    if (key === LIST_KEY) { storedListText = text; showListIssue(''); }
+    return true;
+  }
   catch {
+    if (key === LIST_KEY) {
+      showListIssue('Your latest change could not be saved. Copy any unsaved text and check browser storage.');
+      return false;
+    }
     if (!storageWarningShown) alert('Your browser could not save this change. Check browser storage settings.');
     storageWarningShown = true;
     return false;
@@ -65,7 +108,7 @@ function saveRecord(record) {
     saved[record.id] = { title:record.title, organization:record.organization, reference:record.reference, sourceId:record.sourceId,
       stage:'saved', assessments:{}, note:'', baseline:makeBaseline(record,findSource(record.sourceId)) };
   }
-  if (!persist(LIST_KEY,saved)) { if (old) saved[record.id] = old; else delete saved[record.id]; }
+  if (!persist(LIST_KEY,saved)) { if (old) saved[record.id] = old; else delete saved[record.id]; return; }
   render();
 }
 function saveField(id, field, value) {
@@ -83,7 +126,10 @@ function selectInput(label, value, options, onChange) {
   const select = document.createElement('select');
   for (const [optionValue, title] of options) { const option = el('option','',title); option.value = optionValue; select.append(option); }
   select.value = value;
-  select.addEventListener('change', () => onChange(select.value));
+  select.addEventListener('change', () => {
+    if (onChange(select.value) === false) select.value = value;
+    else value = select.value;
+  });
   labelNode.append(select); return labelNode;
 }
 function sourceInfo(source) {
@@ -109,12 +155,12 @@ async function loadDetail(record) {
   if (detailCache.size > 30) detailCache.delete(detailCache.keys().next().value);
   try { return await request; } catch (error) { detailCache.delete(record.detailPath); throw error; }
 }
-function addAssessment(parent, id, field, label) {
+function addAssessment(parent, id, field, label, savePrivate) {
   const choices=[['unknown','Not checked'],['appears_yes','I think I meet this'],['appears_no','I may not meet this'],['interpretation','I need help interpreting this']];
   parent.append(selectInput(label,assessmentValue(saved[id],field),choices,value=>{
     const previous=saved[id]?.assessments;
     const assessments={...(previous && typeof previous==='object' ? previous : {}),[field]:value};
-    saveField(id,'assessments',assessments);
+    return savePrivate(id,'assessments',assessments);
   }));
 }
 function addPrivateSpace(parent, record, detail, unavailable) {
@@ -125,13 +171,20 @@ function addPrivateSpace(parent, record, detail, unavailable) {
   }
   parent.append(el('h4','','Your private notes and requirements check'));
   parent.append(el('p','','These are your own assessments, not an eligibility decision. Only the recruiting organization can decide.'));
-  if (detail?.requirements) addAssessment(parent,record.id,'qualifications','My check of the minimum qualifications excerpt');
+  const feedback=el('p','callout'); feedback.hidden=true; feedback.setAttribute('role','status');
+  const savePrivate=(id,field,value)=>{
+    const saved=saveField(id,field,value);
+    feedback.textContent=saved ? '' : listBlocked ? listIssue : 'Your latest change could not be saved. Copy any unsaved text and check browser storage.';
+    feedback.hidden=saved;
+    return saved;
+  };
+  if (detail?.requirements) addAssessment(parent,record.id,'qualifications','My check of the minimum qualifications excerpt',savePrivate);
   else if (!unavailable && detail) parent.append(el('p','callout','Qualifications were not provided in this dataset. Check the official source.'));
-  if (detail?.residency) addAssessment(parent,record.id,'residency','My residency check');
-  parent.append(selectInput('My application stage',entry.stage || 'saved', [['saved','Saved'],['applied','Applied'],['assessment','Assessment or interview'],['finished','Finished']],value=>saveField(record.id,'stage',value)));
+  if (detail?.residency) addAssessment(parent,record.id,'residency','My residency check',savePrivate);
+  parent.append(selectInput('My application stage',entry.stage || 'saved', [['saved','Saved'],['applied','Applied'],['assessment','Assessment or interview'],['finished','Finished']],value=>savePrivate(record.id,'stage',value)));
   const label = el('label','','Notes (stored only in this browser)');
   const area = document.createElement('textarea'); area.maxLength=2000; area.value=typeof entry.note==='string' ? entry.note : '';
-  area.addEventListener('input',()=>saveField(record.id,'note',area.value)); label.append(area); parent.append(label);
+  area.addEventListener('input',()=>savePrivate(record.id,'note',area.value)); label.append(area); parent.append(label,feedback);
 }
 function addChangeActions(parent, record, comparison, detailAvailable) {
   if (!saved[record.id] || !detailAvailable || !['changed','untracked','uncertain','upgrade'].includes(comparison.state)) return;
@@ -193,6 +246,7 @@ function card(record, unavailable = false, now = new Date()) {
   intro.append(el('p','org-line',record.organization || 'Public-sector organization'),el('h3','',record.title || 'Saved opportunity'));
   const button = el('button','save',saved[record.id] ? 'Saved ✓' : 'Save');
   button.type='button'; button.setAttribute('aria-pressed',String(Boolean(saved[record.id])));
+  button.disabled = listBlocked;
   button.setAttribute('aria-label',`${saved[record.id] ? 'Remove' : 'Save'} ${record.title || 'opportunity'}`);
   button.addEventListener('click',() => saveRecord(record));
   top.append(intro,button); box.append(top);
@@ -261,7 +315,7 @@ function updateSourceSummary() {
   $('#source-summary').textContent = !catalogueAvailable ? 'Catalogue could not be loaded.' : source ? sourceInfo(source) : 'No successfully collected source yet.';
 }
 function render() {
-  $('#saved-count').textContent = String(Object.keys(saved).length);
+  $('#saved-count').textContent = listBlocked ? '—' : String(Object.keys(saved).length);
   const now = new Date();
   const showSaved = $('#view').value === 'saved';
   const country = $('#country').value, deadline = $('#deadline').value;
@@ -332,6 +386,7 @@ $('#import-list').addEventListener('change',async event=>{
   try {
     if (file.size > MAX_BACKUP_BYTES) throw new Error('Choose a backup file smaller than 5 MiB.');
     const body=await file.text();
+    if (!listIsCurrent()) throw new Error(listIssue || 'Your current list could not be checked safely.');
     const current=currentStoredList();
     const result=mergeListBackup(current,body);
     if (result.added && !persist(LIST_KEY,result.saved)) throw new Error('Your browser could not save the restored list.');
@@ -343,6 +398,7 @@ $('#import-list').addEventListener('change',async event=>{
 });
 
 async function init() {
+  if (listBlocked) showListIssue(listIssue);
   displayPreferences();
   try {
     const response = await fetch('./catalogue.json',{cache:'no-store'});
@@ -361,4 +417,7 @@ async function init() {
   } catch { catalogueAvailable=false; }
   render();
 }
+if (typeof window !== 'undefined') window.addEventListener('storage', event => {
+  if ((event.key === LIST_KEY && event.newValue !== storedListText) || (event.key === null && storedListText !== null)) blockList(changedList);
+});
 init();
