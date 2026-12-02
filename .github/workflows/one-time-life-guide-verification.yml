@@ -1,0 +1,92 @@
+name: globalGOV one-time life-guide verification
+on:
+  pull_request:
+    types: [opened]
+    branches: [main]
+    paths: ['.github/workflows/one-time-life-guide-verification.yml']
+permissions: {}
+jobs:
+  verify:
+    if: github.repository == 'solopreneursid/globalGOV' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'infra/life-guide-verification-20261202' && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 7467a71b2d3e9320341a5bacf529a55e588a2100
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify the exact proposed guide
+        run: |
+          test "$(git rev-parse HEAD)" = '7467a71b2d3e9320341a5bacf529a55e588a2100'
+          npm test
+          npm run build
+      - name: Collect an isolated NYC catalogue and checkpoint
+        run: node scripts/prepare-cycle.mjs --bootstrap "$RUNNER_TEMP/globalgov-cycle"
+      - name: Select the verified site
+        id: current
+        run: |
+          node --input-type=module <<'NODE' >> "$GITHUB_OUTPUT"
+          import { currentGeneration } from './src/refresh.mjs';
+          import { join } from 'node:path';
+          const current = currentGeneration(join(process.env.RUNNER_TEMP, 'globalgov-cycle', 'state'));
+          if (!current) throw new Error('No verified source generation was produced.');
+          console.log(`site=${current.site}`);
+          NODE
+      - name: Verify the unpublished preview package
+        env:
+          SITE: ${{ steps.current.outputs.site }}
+        run: |
+          node scripts/build-preview-worker.mjs "$SITE" "$RUNNER_TEMP/globalgov-preview-worker" --text-assets
+          node --input-type=module -e 'import { validatePreviewPackage } from "./src/staging-publish.mjs"; import { join } from "node:path"; const root = process.env.RUNNER_TEMP; const result = await validatePreviewPackage(join(root,"globalgov-preview-worker"),join(root,"globalgov-cycle","checkpoint")); console.log(`Preview package matches restored checkpoint: ${result.catalogue.opportunities.length} records.`);'
+      - name: Save checkpoint for separate-runner recovery verification
+        uses: actions/upload-artifact@v4
+        with:
+          name: life-guide-verification-checkpoint
+          path: ${{ runner.temp }}/globalgov-cycle/checkpoint/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Save the unpublished guide for inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: life-guide-unpublished-preview
+          path: ${{ steps.current.outputs.site }}/
+          if-no-files-found: error
+          retention-days: 3
+  restore:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 7467a71b2d3e9320341a5bacf529a55e588a2100
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          name: life-guide-verification-checkpoint
+          path: ${{ runner.temp }}/globalgov-checkpoint
+      - name: Restore the checkpoint on a separate runner
+        run: |
+          node scripts/checkpoint.mjs restore "$RUNNER_TEMP/recovered-state" "$RUNNER_TEMP/globalgov-checkpoint"
+          node --input-type=module <<'NODE'
+          import { currentGeneration } from './src/refresh.mjs';
+          import { DatabaseSync } from 'node:sqlite';
+          import { join } from 'node:path';
+          const current = currentGeneration(join(process.env.RUNNER_TEMP, 'recovered-state'));
+          if (!current || current.rowCount < 1) throw new Error('Recovery produced no accepted catalogue.');
+          const db = new DatabaseSync(current.database, { readOnly: true });
+          try {
+            if (db.prepare('SELECT count(*) AS n FROM collection_runs').get().n < 1) throw new Error('Recovery lost source history.');
+          } finally { db.close(); }
+          console.log(`Restored ${current.rowCount} accepted opportunities; source version ${current.sourceVersion}.`);
+          NODE
