@@ -10,6 +10,7 @@
     "collect:nyc": "node src/cli.mjs collect-nyc",
     "refresh:nyc": "node scripts/refresh-nyc.mjs",
     "prepare:refresh": "node scripts/prepare-cycle.mjs",
+    "replay:checkpoint": "node scripts/replay-checkpoint.mjs",
     "checkpoint": "node scripts/checkpoint.mjs",
     "serve": "node scripts/serve.mjs"
   }

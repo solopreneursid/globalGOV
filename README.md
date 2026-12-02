@@ -69,6 +69,14 @@ The candidate cycle starts from a verified checkpoint, collects a new source obs
 npm run prepare:refresh -- --previous var/checkpoints/nyc-2026-12-01 var/candidates/cycle-1
 ```
 
+If a newer observation was collected independently, its **latest** observation can be replayed onto an older trusted checkpoint while preserving the older checkpoint's history:
+
+```sh
+npm run replay:checkpoint -- var/checkpoints/previous var/checkpoints/new-observation var/candidates/replayed
+```
+
+Both inputs must be trusted: checksums detect corruption but do not identify who created a checkpoint. Replay restores and validates the observation, verifies its stored fingerprints, applies the normal source-order and drop checks, and restores the resulting candidate. It copies only the newer checkpoint's latest observation, not any intermediate observations in that checkpoint. It never publishes, overwrites either input or changes browser data.
+
 For the first ever observation only, explicitly use `--bootstrap` and a new output directory. A failure removes the incomplete candidate and leaves the previous checkpoint untouched. The candidate contains public source data only, and the printed `site` and `checkpoint` paths must be transferred by an approved operation before the ephemeral runner disappears.
 
 The draft contains `.github/workflows/rebuild-refresh.yml`, a once-daily refresh workflow with a 32 MiB database limit, a seven-day checkpoint artifact and explicit bootstrap. It is dormant: GitHub's scheduled workflows run from the default branch, and scheduled jobs also require `GLOBALGOV_REFRESH_ENABLED=true`. A separate `GLOBALGOV_STAGING_PUBLISH_ENABLED` gate can publish to the isolated Preview only after downloading and restoring the stored checkpoint and validating the package. It also needs `GLOBALGOV_CF_ACCOUNT_ID` and a protected, narrowly scoped `GLOBALGOV_PREVIEW_TOKEN`; none is configured by this branch. The publisher and rollback are simulated in tests and have not been verified end to end in the cloud. Coordinate all writers: checking the last deployment is not an atomic lock. Before activation, assess shared-account artifact costs, arrange durable independent backups and restore drills, and verify the complete workflow. The three-day artifacts used in pull-request CI are recovery tests, not durable backups.
