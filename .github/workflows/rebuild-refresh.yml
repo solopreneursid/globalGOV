@@ -36,6 +36,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Check out bootstrap configuration for its guard tests
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: bootstrap-config
+          persist-credentials: false
+      - name: Test legacy publication guard
+        if: github.event_name == 'pull_request'
+        run: node --test bootstrap-config/.github/scripts/rebuild-bootstrap-scope.test.mjs
       - name: Test pinned rebuild code and build
         if: github.event_name == 'pull_request'
         run: |
