@@ -117,7 +117,7 @@ export async function restoreCheckpoint({ stateDir, checkpointDir, build = build
       rmSync(inputCopy);
       const site = join(stage, 'site');
       await build({ dbPath, outDir: site });
-      verifySite(site, expectedSite(manifest));
+      verifySite(site, expectedSite(manifest), { requireLifeGuide: true });
       const pointer = { schemaVersion: 1, generation: id, sourceVersion: manifest.sourceVersion,
         observedAt: manifest.observedAt, rowCount: manifest.rowCount, quarantinedCount: manifest.quarantinedCount };
       renameSync(stage, generation);

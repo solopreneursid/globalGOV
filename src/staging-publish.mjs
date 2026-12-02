@@ -9,8 +9,9 @@ const WORKER = 'hqventures-govexam-parity-preview';
 const PREVIEW = 'rebuild-career-intelligence';
 const ORIGIN = 'https://rebuild-career-intelligence-hqventures-govexam-parity-preview.solopreneursid-proy.workers.dev';
 const FILES = ['index.mjs', 'preview-worker.mjs', 'preview-assets.mjs'];
-const ROOT_ASSETS = ['/index.html','/style.css','/app.mjs','/dates.mjs','/intelligence.mjs','/backup.mjs','/pilot.html','/pilot.css','/pilot-app.mjs','/pilot-data.mjs','/catalogue.json'];
-const PROBE_ASSETS = ['/index.html','/app.mjs','/catalogue.json','/pilot.html','/pilot-app.mjs','/pilot-data.mjs'];
+const GUIDE_ASSETS = ['/life-guide.html','/life-guide.css','/life-guide.mjs','/life-data.mjs','/life-state.mjs'];
+const ROOT_ASSETS = ['/index.html','/style.css','/app.mjs','/dates.mjs','/intelligence.mjs','/backup.mjs','/pilot.html','/pilot.css','/pilot-app.mjs','/pilot-data.mjs','/catalogue.json',...GUIDE_ASSETS];
+const LEGACY_PROBE_ASSETS = ['/index.html','/app.mjs','/catalogue.json','/pilot.html','/pilot-app.mjs','/pilot-data.mjs'];
 const MAX_MODULE_BYTES = 16 * 1024 * 1024;
 const MAX_COMPRESSED_BYTES = 2800 * 1024;
 const MAX_API_BYTES = 40 * 1024 * 1024;
@@ -73,6 +74,12 @@ function validModules(modules) {
   return Array.isArray(modules) && modules.length===FILES.length && FILES.every(name=>modules.some(m=>m.name===name && typeof m.content_base64==='string' && m.content_type==='application/javascript+module'));
 }
 
+function probePaths(assets, catalogue) {
+  const guideCount = GUIDE_ASSETS.filter(path => Object.hasOwn(assets, path)).length;
+  if (guideCount !== 0 && guideCount !== GUIDE_ASSETS.length) throw new Error('Existing guide assets are incomplete.');
+  return [...LEGACY_PROBE_ASSETS, ...(guideCount ? GUIDE_ASSETS : []), `/${catalogue.opportunities[0].detailPath}`];
+}
+
 export async function publishPreview({ packageDir, checkpointDir, accountId, token, commitSha, fetcher=fetch, wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)) } = {}) {
   if (!/^[a-f0-9]{32}$/.test(accountId || '') || typeof token!=='string' || !token || !/^[a-f0-9]{40}$/.test(commitSha || '')) throw new Error('Staging account, scoped token and full source commit are required.');
   const candidate=await validatePreviewPackage(packageDir,checkpointDir);
@@ -85,7 +92,7 @@ export async function publishPreview({ packageDir, checkpointDir, accountId, tok
     return parsed.result;
   }
   async function probe(assets,catalogue) {
-    for (const path of [...PROBE_ASSETS,`/${catalogue.opportunities[0].detailPath}`]) {
+    for (const path of probePaths(assets,catalogue)) {
       const response=await fetcher(`${ORIGIN}${path}`,{method:'GET',headers:{'cache-control':'no-cache'},redirect:'error',signal:AbortSignal.timeout(30000)});
       if (!response.ok || hash(await body(response,MAX_MODULE_BYTES))!==assets[path]?.hash) throw new Error(`Hosted preview verification failed for ${path}.`);
     }
@@ -105,7 +112,7 @@ export async function publishPreview({ packageDir, checkpointDir, accountId, tok
     oldAssets=JSON.parse(source.slice(prefix.length,-1));
     oldCatalogue=JSON.parse(oldAssets['/catalogue.json'].body);
     if(!Array.isArray(oldCatalogue.opportunities)||!oldCatalogue.opportunities.length) throw new Error('Empty catalogue');
-    for(const path of [...PROBE_ASSETS,`/${oldCatalogue.opportunities[0].detailPath}`]) {
+    for(const path of probePaths(oldAssets,oldCatalogue)) {
       if(typeof oldAssets[path]?.body!=='string'||hash(oldAssets[path].body)!==oldAssets[path].hash) throw new Error('Invalid rollback asset');
     }
   } catch { throw new Error('Existing preview assets cannot be verified for rollback.'); }

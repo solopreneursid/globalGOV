@@ -43,6 +43,25 @@ test('a portable checkpoint restores a validated site and preserves history for 
   assert.equal(currentGeneration(source).generation, previous.generation);
 });
 
+test('a checkpoint from a site predating life guides remains exportable and restores the new guide', async t => {
+  const root = setup(t), source = join(root, 'source'), checkpoint = join(root, 'checkpoint');
+  const previous = await populated(source);
+  for (const name of ['life-guide.html','life-guide.css','life-guide.mjs','life-data.mjs','life-state.mjs']) rmSync(join(previous.site, name));
+  await exportCheckpoint({ stateDir: source, destination: checkpoint });
+  const restored = await restoreCheckpoint({ stateDir: join(root, 'restored'), checkpointDir: checkpoint });
+  assert.ok(existsSync(join(restored.site, 'life-guide.html')));
+  assert.equal(restored.rowCount, previous.rowCount);
+});
+
+test('a partially missing life guide is rejected without replacing the current generation', async t => {
+  const root = setup(t), source = join(root, 'source');
+  const previous = await populated(source);
+  rmSync(join(previous.site, 'life-data.mjs'));
+  await assert.rejects(exportCheckpoint({ stateDir: source, destination: join(root, 'invalid') }));
+  assert.equal(currentGeneration(source).generation, previous.generation);
+  assert.equal(existsSync(join(root, 'invalid')), false);
+});
+
 test('a damaged database or inconsistent manifest cannot become the current generation', async t => {
   const root = setup(t), source = join(root, 'source'), checkpoint = join(root, 'checkpoint');
   await populated(source);

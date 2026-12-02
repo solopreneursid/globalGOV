@@ -41,6 +41,11 @@ const bodies = new Map([
   ['/pilot.css',readFile('pilot.css')],
   ['/pilot-app.mjs',readFile('pilot-app.mjs')],
   ['/pilot-data.mjs',readFile('pilot-data.mjs')],
+  ['/life-guide.html',readFile('life-guide.html')],
+  ['/life-guide.css',readFile('life-guide.css')],
+  ['/life-guide.mjs',readFile('life-guide.mjs')],
+  ['/life-data.mjs',readFile('life-data.mjs')],
+  ['/life-state.mjs',readFile('life-state.mjs')],
 ]);
 const ids = new Set();
 for (const record of catalogue.opportunities) {

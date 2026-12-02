@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explore official support and practical next steps after job loss, by country and region.">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Life guides — globalGOV</title>
+  <link rel="stylesheet" href="./life-guide.css">
+  <script type="module" src="./life-guide.mjs"></script>
+</head>
+<body>
+<a class="skip-link" href="#guide">Skip to your guide</a>
+<header class="header"><div class="shell header-row">
+  <a class="brand" href="./life-guide.html" aria-label="globalGOV life guides home"><span class="brand-icon" aria-hidden="true">g<span>.</span></span><span>global<span>GOV</span></span></a>
+  <nav aria-label="Main navigation"><a href="#guide">Your guide</a><a href="#coverage">Coverage</a><a href="./">Explore careers</a></nav>
+</div></header>
+<main>
+  <section class="hero" aria-labelledby="hero-title"><div class="shell hero-grid">
+    <div class="hero-copy"><p class="eyebrow"><span class="eyebrow-mark" aria-hidden="true"></span> GUIDANCE FOR LIFE'S CHANGES</p>
+      <h1 id="hero-title">A clearer way <em>forward.</em></h1>
+      <p class="hero-lead">When life changes, knowing where to start can make all the difference. Find official support for the next step, in your part of the world.</p>
+      <a class="primary-button" href="#guide">Explore your guide</a>
+      <p class="hero-footnote">Free to explore · No account needed</p>
+    </div>
+    <div class="hero-visual" aria-hidden="true"><div class="orbit orbit-outer"></div><div class="orbit orbit-inner"></div><div class="hero-card"><span class="hero-card-kicker">ONE STEP AT A TIME</span><span class="hero-card-title">A little more clarity, wherever you are.</span><span class="hero-card-line"></span><span class="hero-card-caption"><span class="check-symbol">✓</span> Start with trusted sources</span></div><div class="floating-label floating-label-top">YOUR PLACE</div><div class="floating-label floating-label-bottom">YOUR NEXT STEP</div></div>
+  </div></section>
+
+  <section id="guide" class="guide-section shell" aria-labelledby="guide-title" tabindex="-1">
+    <div class="section-top"><div><p class="eyebrow">START HERE</p><h2 id="guide-title">Let’s find your next step.</h2><p>Start with one situation. We’ll bring together a small set of official starting points.</p></div><span class="early-badge">EARLY GUIDE</span></div>
+    <div class="guide-layout">
+      <aside class="setup-card" aria-labelledby="setup-title"><div class="setup-head"><span class="setup-icon" aria-hidden="true">✳</span><div><h3 id="setup-title">Make it relevant</h3><p>Choose what applies to you.</p></div></div>
+        <form id="guide-form">
+          <label class="field-label" for="situation">What’s happening?</label><select id="situation" name="situation"><option value="job-loss">I’ve lost my job or work hours</option></select>
+          <label class="field-label" for="country">Country</label><select id="country" name="country"><option value="">Choose a country</option></select>
+          <label class="field-label" id="region-label" for="region">State, province or region <span>· optional</span></label><select id="region" name="region" disabled><option value="">Choose a country first</option></select><p id="region-hint" class="field-hint">Local guidance is available only for selected places.</p>
+          <fieldset><legend>What would you like to explore? <span>· optional</span></legend><p class="field-hint">Select topics to narrow the guide, or leave all unselected.</p><div class="topic-list">
+            <label class="topic"><input type="checkbox" name="topic" value="income"><span>Income support</span></label>
+            <label class="topic"><input type="checkbox" name="topic" value="essentials"><span>Health &amp; essentials</span></label>
+            <label class="topic"><input type="checkbox" name="topic" value="work"><span>Finding work</span></label>
+          </div></fieldset>
+        </form>
+        <div class="privacy-box"><span class="privacy-icon" aria-hidden="true">◈</span><p><strong>Your choices stay here.</strong> Location, topics and checkmarks are stored in this browser when storage is available. Anyone using this browser may see them.</p></div>
+        <button id="clear-guide" class="text-button" type="button">Clear my guide</button><p id="storage-status" class="storage-status" role="status" aria-live="polite"></p>
+      </aside>
+      <div class="results-column"><div class="results-header"><div><p class="eyebrow">YOUR STARTING POINTS</p><h3 id="plan-title">Your guide will appear here.</h3></div><span id="progress" class="progress" hidden></span></div>
+        <p id="plan-summary" class="plan-summary" aria-live="polite">Choose a country to see a short list of official services and information.</p>
+        <p id="scope-note" class="scope-note" hidden></p>
+        <div id="plan-results" aria-live="polite"><div class="empty-state"><div class="empty-icon" aria-hidden="true">✳</div><h4>A good place to begin</h4><p>Choose your country, then add a state or province if it’s available. We’ll show what we’ve reviewed so far.</p></div></div>
+        <div class="trust-note"><span aria-hidden="true">◈</span><p><strong>Good to know.</strong> This is independent guidance, not a government service or an eligibility decision. Rules and deadlines change; use the official page to confirm details and apply.</p></div>
+      </div>
+    </div>
+    <noscript><p class="notice">This guide needs JavaScript to show location-specific links. The <a href="https://www.usa.gov/benefits">USAGov benefits directory</a> is one official starting point.</p></noscript>
+  </section>
+
+  <section id="coverage" class="coverage-section"><div class="shell coverage-grid"><div><p class="eyebrow">HONEST COVERAGE</p><h2>Growing thoughtfully,<br><em>place by place.</em></h2><p>We’re starting with a limited set of official links for people facing job loss. National and regional coverage vary, and many places are not yet covered.</p></div><div class="coverage-card"><p class="coverage-kicker">AVAILABLE STARTING POINTS</p><p class="coverage-number" id="country-count">15 <span>countries</span></p><div class="coverage-divider"></div><p id="coverage-list">Select a country to see the reviewed starting points.</p><p>Selected regional links are included for some countries. Check the official source for your situation.</p></div></div></section>
+  <section class="how-section shell" aria-labelledby="how-title"><div><p class="eyebrow">HOW IT WORKS</p><h2 id="how-title">Simple steps, clear sources.</h2></div><div class="how-grid"><article><span class="how-icon" aria-hidden="true">⌖</span><h3>Choose your place</h3><p>Pick a country and, where available, a state or province.</p></article><article><span class="how-icon" aria-hidden="true">▤</span><h3>Explore your options</h3><p>Use the suggested steps to track your progress through official starting points.</p></article><article><span class="how-icon" aria-hidden="true">✓</span><h3>Continue at the source</h3><p>Check the latest details and complete any application with the relevant agency.</p></article></div></section>
+</main>
+<footer class="footer"><div class="shell footer-row"><div><div class="footer-brand">global<span>GOV</span></div><p>Clearer next steps for life’s changes.</p></div><div><strong>Independent and source-linked</strong><p>Not affiliated with any government. Coverage is limited and may change.</p></div></div></footer>
+</body>
+</html>

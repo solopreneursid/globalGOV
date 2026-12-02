@@ -62,8 +62,12 @@ export async function copyDatabase(sourcePath, destinationPath, expected) {
   try { validateDatabase(copy, expected); } finally { copy.close(); }
 }
 
-export function verifySite(site, expected) {
+export function verifySite(site, expected, { requireLifeGuide = false } = {}) {
   for (const file of ['index.html', 'style.css', 'app.mjs', 'dates.mjs', 'intelligence.mjs', 'backup.mjs', 'pilot.html', 'pilot.css', 'pilot-app.mjs', 'pilot-data.mjs', 'catalogue.json']) regularFile(join(site, file));
+  const guideFiles = ['life-guide.html', 'life-guide.css', 'life-guide.mjs', 'life-data.mjs', 'life-state.mjs'];
+  if (requireLifeGuide || guideFiles.some(file => existsSync(join(site, file)))) {
+    for (const file of guideFiles) regularFile(join(site, file));
+  }
   const catalogue = JSON.parse(readFileSync(join(site, 'catalogue.json'), 'utf8'));
   if (catalogue.schemaVersion !== 2 || !Array.isArray(catalogue.sources) || catalogue.sources.length !== 1 ||
       !Array.isArray(catalogue.opportunities) || catalogue.opportunities.length !== expected.count) throw new Error('Built catalogue has an invalid record count or schema.');
@@ -124,7 +128,7 @@ export async function refreshNYC({ stateDir, bootstrap, collect = collectNYC, bu
       finally { db.close(); }
       const site = join(stage, 'site');
       await build({ dbPath, outDir: site });
-      verifySite(site, accepted);
+      verifySite(site, accepted, { requireLifeGuide: true });
       const manifest = { schemaVersion: 1, generation: id, sourceVersion: accepted.sourceVersion, observedAt: accepted.observedAt, rowCount: accepted.count, quarantinedCount: accepted.quarantined };
       renameSync(stage, generation);
       writeFileSync(nextPointer, `${JSON.stringify(manifest, null, 2)}\n`, { flag: 'wx', mode: 0o600 });
