@@ -1,0 +1,30 @@
+name: globalGOV one-time seeded candidate
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/one-time-rebuild-seed.yml']
+permissions: {}
+jobs:
+  dispatch:
+    if: github.repository == 'solopreneursid/globalGOV' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'infra/start-rebuild-seed-20261202' && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Start exactly one manually seeded main-branch candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          previous="$(gh api 'repos/solopreneursid/globalGOV/actions/workflows/rebuild-refresh.yml/runs?branch=main&event=workflow_dispatch&per_page=1' --jq '.total_count')"
+          if [ "$previous" != "0" ]; then
+            echo 'A manual run already exists; do not dispatch another.' >&2
+            exit 1
+          fi
+          gh api --method POST 'repos/solopreneursid/globalGOV/actions/workflows/rebuild-refresh.yml/dispatches' \
+            -f ref=main \
+            -f 'inputs[seed_run_id]=46814119007' \
+            -f 'inputs[seed_database_sha256]=b6e31b9292c88618108e922d078297eda77d0a22e51f60649ea6f7f7897ca6fd'
+          echo 'One-time dispatch accepted; collection and publication remain separately gated.'
