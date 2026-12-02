@@ -1,0 +1,30 @@
+name: globalGOV one-time refresh verification
+on:
+  pull_request:
+    types: [opened]
+    branches: [main]
+    paths: ['.github/workflows/one-time-rebuild-continuation.yml']
+permissions: {}
+jobs:
+  dispatch:
+    if: github.repository == 'solopreneursid/globalGOV' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'infra/one-time-refresh-20261202' && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Dispatch one unpublished continuation from the verified checkpoint
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          main="$(gh api 'repos/solopreneursid/globalGOV/git/ref/heads/main' --jq '.object.sha')"
+          previous="$(gh api 'repos/solopreneursid/globalGOV/actions/workflows/rebuild-refresh.yml/runs?branch=main&event=workflow_dispatch&per_page=30' --jq '[.workflow_runs[] | select(.status == "completed" and .conclusion == "success")][0].id')"
+          available="$(gh api 'repos/solopreneursid/globalGOV/actions/runs/46818802154/artifacts?per_page=100' --jq '[.artifacts[] | select(.name == "globalgov-refresh-checkpoint" and .expired == false)] | length')"
+          if [ "$main" != '0e27661ecf798ad93ce9c985025e4f74b4537181' ] || [ "$previous" != '46818802154' ] || [ "$available" != '1' ]; then
+            echo 'Workflow or checkpoint changed; do not dispatch.' >&2
+            exit 1
+          fi
+          gh api --method POST 'repos/solopreneursid/globalGOV/actions/workflows/rebuild-refresh.yml/dispatches' -f ref=main
+          echo 'One manual continuation was requested with publication off.'
