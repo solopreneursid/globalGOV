@@ -37,7 +37,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           # Updating code requires a reviewed change to this immutable commit.
-          ref: 28b22d296cdb1dc2b8f2e3b98b412750d436077e
+          ref: b509915f3146f9b9dbc441658c0da8aed369b2c6
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -67,13 +67,6 @@ jobs:
         run: |
           npm test
           npm run build
-      - name: Verify staging configuration before a rehearsal
-        if: github.event_name == 'workflow_dispatch' && inputs.rehearse_staging == true
-        env:
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.GLOBALGOV_CF_ACCOUNT_ID }}
-          GLOBALGOV_PREVIEW_TOKEN: ${{ secrets.GLOBALGOV_PREVIEW_TOKEN }}
-        run: |
-          node --input-type=module -e 'if (!/^[a-f0-9]{32}$/.test(process.env.CLOUDFLARE_ACCOUNT_ID || "") || !process.env.GLOBALGOV_PREVIEW_TOKEN) { console.error("Staging account and scoped preview token are required."); process.exit(1); }'
       - name: Find the latest trusted successful run
         if: github.event_name != 'pull_request'
         id: previous
@@ -118,33 +111,53 @@ jobs:
           path: ${{ runner.temp }}/globalgov-cycle/checkpoint/
           if-no-files-found: error
           retention-days: 7
-      - name: Download the stored checkpoint for publication validation
-        if: github.event_name == 'workflow_dispatch' && inputs.rehearse_staging == true
-        uses: actions/download-artifact@v4
-        with:
-          name: globalgov-refresh-checkpoint
-          path: ${{ runner.temp }}/publication-checkpoint
-      - name: Select the verified site
-        if: github.event_name == 'workflow_dispatch' && inputs.rehearse_staging == true
-        run: |
-          node --input-type=module <<'NODE' >> "$GITHUB_ENV"
-          import { currentGeneration } from './src/refresh.mjs';
-          import { join } from 'node:path';
-          const current = currentGeneration(join(process.env.RUNNER_TEMP, 'globalgov-cycle', 'state'));
-          if (!current) throw new Error('No verified source generation was produced.');
-          console.log(`GLOBALGOV_SITE=${current.site}`);
-          NODE
-      - name: Package the isolated preview
-        if: github.event_name == 'workflow_dispatch' && inputs.rehearse_staging == true
-        run: node scripts/build-preview-worker.mjs "$GLOBALGOV_SITE" "$RUNNER_TEMP/globalgov-preview-worker" --text-assets
-      - name: Publish and verify the isolated staging preview
-        if: github.event_name == 'workflow_dispatch' && inputs.rehearse_staging == true
-        env:
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.GLOBALGOV_CF_ACCOUNT_ID }}
-          GLOBALGOV_PREVIEW_TOKEN: ${{ secrets.GLOBALGOV_PREVIEW_TOKEN }}
-        run: GITHUB_SHA=28b22d296cdb1dc2b8f2e3b98b412750d436077e node scripts/publish-preview.mjs "$RUNNER_TEMP/globalgov-preview-worker" "$RUNNER_TEMP/publication-checkpoint"
       - name: Describe the unpublished result
         if: github.event_name == 'workflow_dispatch' && inputs.rehearse_staging != true
         run: |
           echo 'A verified refresh candidate and checkpoint were created.' >> "$GITHUB_STEP_SUMMARY"
           echo 'This run did not request staging publication; the hosted preview was not updated.' >> "$GITHUB_STEP_SUMMARY"
+
+  staging-preview:
+    needs: candidate
+    if: github.event_name == 'workflow_dispatch' && inputs.rehearse_staging == true
+    # Configure branch protection and the credential on this environment before use.
+    environment: globalgov-staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: b509915f3146f9b9dbc441658c0da8aed369b2c6
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify protected staging configuration
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.GLOBALGOV_CF_ACCOUNT_ID }}
+          GLOBALGOV_PREVIEW_TOKEN: ${{ secrets.GLOBALGOV_PREVIEW_TOKEN }}
+        run: |
+          node --input-type=module -e 'if (!/^[a-f0-9]{32}$/.test(process.env.CLOUDFLARE_ACCOUNT_ID || "") || !process.env.GLOBALGOV_PREVIEW_TOKEN) { console.error("Staging account and scoped preview token are required."); process.exit(1); }'
+      - name: Download the stored checkpoint for publication validation
+        uses: actions/download-artifact@v4
+        with:
+          name: globalgov-refresh-checkpoint
+          path: ${{ runner.temp }}/publication-checkpoint
+      - name: Restore the checkpoint on the staging runner
+        run: node scripts/checkpoint.mjs restore "$RUNNER_TEMP/publication-state" "$RUNNER_TEMP/publication-checkpoint"
+      - name: Select the restored site
+        run: |
+          node --input-type=module <<'NODE' >> "$GITHUB_ENV"
+          import { currentGeneration } from './src/refresh.mjs';
+          import { join } from 'node:path';
+          const current = currentGeneration(join(process.env.RUNNER_TEMP, 'publication-state'));
+          if (!current) throw new Error('No verified source generation was restored.');
+          console.log(`GLOBALGOV_SITE=${current.site}`);
+          NODE
+      - name: Package the isolated preview
+        run: node scripts/build-preview-worker.mjs "$GLOBALGOV_SITE" "$RUNNER_TEMP/globalgov-preview-worker" --text-assets
+      - name: Publish and verify the isolated staging preview
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.GLOBALGOV_CF_ACCOUNT_ID }}
+          GLOBALGOV_PREVIEW_TOKEN: ${{ secrets.GLOBALGOV_PREVIEW_TOKEN }}
+        run: GITHUB_SHA=b509915f3146f9b9dbc441658c0da8aed369b2c6 node scripts/publish-preview.mjs "$RUNNER_TEMP/globalgov-preview-worker" "$RUNNER_TEMP/publication-checkpoint"
