@@ -19,7 +19,7 @@ Only after those protections and a fresh successful checkpoint exist, manually r
 
 ## Paused legacy preview publishing
 
-On 2 December 2026, the repository variable `GLOBALGOV_ZERO_COST_APPROVED` was set to `false` at the owner's request. This disables the older static preview's scheduled and manual publishing jobs; its existing site and retained data were not removed. A later scheduled run has not yet been observed with the new setting. The NYC rebuild's scheduled collection remains separately disabled.
+On 2 December 2026, the repository variable `GLOBALGOV_ZERO_COST_APPROVED` was set to `false` at the owner's request. This disables the older static preview's scheduled and manual publishing jobs and its publication-incident job; its existing site and retained data were not removed. A later scheduled run has not yet been observed with the new setting. The NYC rebuild's scheduled collection remains separately disabled.
 
 ## If a run fails
 
