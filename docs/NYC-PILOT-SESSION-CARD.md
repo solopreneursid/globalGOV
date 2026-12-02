@@ -10,7 +10,7 @@ Send the following individually or share it where permitted. Explain any compens
 
 > I'm testing a new way to explore NYC public-sector jobs. Would you be willing to spend about 15 minutes comparing it with the official NYC jobs site? Participation is voluntary and you can stop at any time. With your permission, I'll record the task results and feedback under a code, not your name. Please don't share your résumé, personal qualifications or application details. You won't need to apply for a job.
 
-Agree a time and format with each volunteer using your normal communication channel. Keep scheduling information separate from the coded study notes. No invitations have been sent by this project.
+Agree a time and format with each volunteer using your normal communication channel. Keep scheduling information separate from the coded study notes. The pilot notes page does not send invitations.
 
 ## Before each session
 
