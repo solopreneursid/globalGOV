@@ -64,7 +64,7 @@ function editRecord(id) {
   const record=sessions.find(item=>item.id===id);
   if (!record || storageBlocked) return;
   editingId=id; $('participant-id').value=record.id; $('sequence').value=record.sequence; $('device').value=record.device;
-  $('task-a').value=record.tasks.a || ''; $('task-b').value=record.tasks.b || ''; $('checked-on').value=record.tasks.checkedOn || '';
+  $('task-a').value=record.tasks.a || ''; $('task-b').value=record.tasks.b || ''; $('checked-on').value=record.tasks.checkedOn || ''; $('session-on').value=record.tasks.sessionOn || '';
   setOutcome('g',record.globalgov); setOutcome('o',record.official);
   $('issue').value=record.issue; $('note').value=record.note; $('consent').checked=record.consent;
   saveButton.textContent='Update session'; cancelButton.hidden=false;
@@ -87,13 +87,14 @@ function render() {
   const summary=summarizePilot(sessions);
   $('metric-recorded').textContent=summary.recorded;
   $('metric-both').textContent=summary.completedBoth;
-  $('metric-qualified').textContent=summary.globalgovUnassisted;
+  $('metric-qualified').textContent=summary.decisionEligible;
   $('metric-issues').textContent=summary.concerns;
   const warnings=[];
   if(summary.issuesUnchecked) warnings.push(`${summary.issuesUnchecked} session(s) have not been checked for serious issues.`);
-  if(summary.taskContextMissing) warnings.push(`${summary.taskContextMissing} session(s) lack one or both job references or the date checked.`);
+  if(summary.taskContextMissing) warnings.push(`${summary.taskContextMissing} session(s) lack one or both job references, the date checked or the session date.`);
+  if(summary.taskDateMismatch) warnings.push(`${summary.taskDateMismatch} session(s) have different check and session dates.`);
   $('review-note').textContent=warnings.length ? `${warnings.join(' ')} Review these gaps before interpreting results.` : 'Record both successes and problems. Unknown answers are not counted as successes.';
-  $('timing-summary').textContent=summary.timedPairs ? `Of ${summary.timedPairs} paired session(s) with recorded examples where both tasks were correct, unassisted and timed: globalGOV was faster ${summary.globalgovFaster}, NYC was faster ${summary.officialFaster}, tied ${summary.tied}. Scenarios differ; this small pilot cannot prove superiority.` : 'No comparable timed pairs yet. Record both examples and check date; both tasks must be correct, completed without help and timed.';
+  $('timing-summary').textContent=summary.timedPairs ? `Of ${summary.timedPairs} paired session(s) with examples reported checked on the session date, where both tasks were correct, unassisted and timed: globalGOV was faster ${summary.globalgovFaster}, NYC was faster ${summary.officialFaster}, tied ${summary.tied}. Scenarios differ; this small pilot cannot prove superiority.` : 'No comparable timed pairs yet. Record both examples, the session date and a matching check date; both tasks must be correct, completed without help and timed.';
   list.replaceChildren();
   if (!sessions.length) { addText(list,'p','No sessions recorded yet.','muted'); return; }
   for (const record of [...sessions].sort((a,b)=>a.id.localeCompare(b.id))) {
@@ -102,7 +103,7 @@ function render() {
     addText(details,'strong',record.id);
     addText(details,'p',`${sequences[record.sequence]} · ${record.device==='unknown'?'Device not recorded':record.device}`);
     addText(details,'p',`Completed: globalGOV ${record.globalgov.completed}; NYC ${record.official.completed}. Serious issue: ${record.issue}.`);
-    addText(details,'p',`Task A: ${record.tasks.a || 'not recorded'}; task B: ${record.tasks.b || 'not recorded'}; examples checked: ${record.tasks.checkedOn || 'not recorded'}.`);
+    addText(details,'p',`Task A: ${record.tasks.a || 'not recorded'}; task B: ${record.tasks.b || 'not recorded'}; examples checked: ${record.tasks.checkedOn || 'not recorded'}; session: ${record.tasks.sessionOn || 'not recorded'}.`);
     if (record.note) addText(details,'p',record.note,'session-note');
     const actions=document.createElement('div'); actions.className='session-buttons';
     for (const [label,handler] of [['Edit',()=>editRecord(record.id)],['Delete',()=>{
@@ -122,7 +123,7 @@ form.addEventListener('submit',event=>{
   try {
     const record=validateRecord({id:$('participant-id').value.trim().toUpperCase(),sequence:$('sequence').value,device:$('device').value,
       globalgov:outcome('g'),official:outcome('o'),issue:$('issue').value,note:$('note').value.trim(),consent:$('consent').checked,
-      tasks:{a:$('task-a').value.trim() || null,b:$('task-b').value.trim() || null,checkedOn:$('checked-on').value || null}});
+      tasks:{a:$('task-a').value.trim() || null,b:$('task-b').value.trim() || null,checkedOn:$('checked-on').value || null,sessionOn:$('session-on').value || null}});
     if (sessions.some(item=>item.id===record.id && item.id!==editingId)) throw new Error('That code already exists. Choose another code or edit the saved session.');
     const next=editingId ? sessions.map(item=>item.id===editingId ? record : item) : [...sessions,record];
     persist(next); resetForm(); render(); message(formStatus,`${record.id} saved on this device.`);

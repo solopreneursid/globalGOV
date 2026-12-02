@@ -6,7 +6,7 @@ Status: **prepared; no participants or outcomes have been recorded**. The founde
 
 - Check that the [globalGOV preview](https://rebuild-career-intelligence-hqventures-govexam-parity-preview.solopreneursid-proy.workers.dev/) loads and displays its source and observation dates. Its data is a snapshot; confirm each example against [NYC's official job search](https://cityjobs.nyc.gov/jobs).
 - Recruit 5–8 adults currently interested in NYC public-sector work, aiming for varied search experience and devices. Participation is voluntary; a small convenience sample reveals problems but cannot establish population-wide performance.
-- Ask permission to take anonymous task notes. Do not request names, contact details, resumes, immigration status, disability information, actual eligibility details or application content in the study record. Do not submit an application on anyone's behalf. If compensation is offered, describe it before the session.
+- Ask permission to take coded task notes. Do not request names, contact details, resumes, immigration status, disability information, actual eligibility details or application content in the study record. A small coded study is not necessarily anonymous. Do not submit an application on anyone's behalf. If compensation is offered, describe it before the session.
 - On the day of testing, select two comparable role-search tasks, A and B, each based on a real listing available in both products. Check the current official notice and record the public job reference, requirements and date as the answer key. Replace a withdrawn or materially changed listing; do not silently use an expired snapshot.
 - Rotate both task and product order across four sessions: (1) A on globalGOV then B on NYC Jobs; (2) B on globalGOV then A on NYC Jobs; (3) A on NYC Jobs then B on globalGOV; (4) B on NYC Jobs then A on globalGOV. Repeat the sequence. Use equivalent tasks rather than the identical posting twice.
 
@@ -23,13 +23,13 @@ Do not give participants the reference numbers unless the scenario requires it. 
 
 ## Participant invitation
 
-> I’m testing a new way to explore NYC public-sector jobs. Would you be willing to spend about 15 minutes comparing it with the official NYC jobs site? Participation is voluntary. I’ll record only anonymous task results and feedback; please don’t share your resume, private application details or other sensitive information. You won’t need to submit an application.
+> I’m testing a new way to explore NYC public-sector jobs. Would you be willing to spend about 15 minutes comparing it with the official NYC jobs site? Participation is voluntary. With your permission, I’ll record task results and feedback under a code rather than your name. Please don’t share your resume, private application details or other sensitive information. You won’t need to submit an application.
 
 The founder may send this invitation through a channel they already use. This document does not contact anyone.
 
 ## Session script
 
-1. Explain that this is a test of the products, not of the participant, and that they may stop at any time. Ask whether anonymous notes are acceptable.
+1. Explain that this is a test of the products, not of the participant, and that they may stop at any time. Ask whether coded notes are acceptable.
 2. Give the first neutral task: “Find a public-sector opportunity matching the role and location in this scenario. Identify the official source, one minimum qualification, any stated application date and where you would start the official application. Stop before applying.” Use a scenario rather than the participant's personal qualifications.
 3. Start the timer when the participant opens the assigned product. Do not coach. Stop when they identify the official application route or choose to stop. Record success, elapsed seconds and any help needed.
 4. Ask what remains unclear and where they would verify it. Check their answers against the official notice. Distinguish a source-data discrepancy from a participant interpretation error.
@@ -39,11 +39,13 @@ The founder may send this invitation through a channel they already use. This do
 
 ## Record per participant
 
-Use a coded ID such as P01. Record product order, device type, task IDs, completion yes/no, seconds, whether the official route was reached, whether the identified requirements and any stated date matched the source, assistance needed, and short non-identifying feedback. Treat the absence of a stated date as an observation to verify, not a made-up deadline. Never record private application contents or personal qualifications.
+Use a coded ID such as P01. Record the session date, product order, device type, task IDs and date checked, completion yes/no, seconds, whether the official route was reached, whether the identified requirements and any stated date matched the source, assistance needed, and short non-identifying feedback. Treat the absence of a stated date as an observation to verify, not a made-up deadline. Never record private application contents or personal qualifications.
 
 The separate [NYC pilot notes page](https://rebuild-career-intelligence-hqventures-govexam-parity-preview.solopreneursid-proy.workers.dev/pilot.html) records these coded observations in browser storage on the current device. It does not send the notes to the site. Ask participants' permission first and do not enter names, contact details, resumes or other sensitive details; coded records in a small study may still be identifiable. Downloaded files are unencrypted and include anything typed. Keep a private copy: clearing browser data can erase the records. Use one tab while recording. Restore adds codes that are missing and leaves existing records unchanged. A lost file and cleared browser data cannot be recovered by globalGOV.
 
-The recorder can associate each session with the public job references used for tasks A and B and the date both examples were checked. Leave these fields blank if unknown; an old session does not acquire invented references. Its timing comparison includes only sessions with recorded references and check date where both products' tasks were completed correctly without help and both times were recorded. Scenarios differ, and these counts do not prove that either product is generally faster. Version 1 notes files remain readable; newly exported files use version 2.
+The updated recorder associates each session with the public job references used for tasks A and B, the date both examples were checked and the session date. Leave fields blank if unknown; old sessions do not acquire invented values. Its provisional qualifying count requires both tasks completed, a correct unassisted globalGOV task and two recorded examples reported checked on the session date. The timing comparison additionally requires the official task to be correct, unassisted and timed, with a recorded globalGOV time. A matching date is a facilitator-reported check, not proof the listings were available or equally difficult. Scenarios differ, and these counts do not prove that either product is generally faster.
+
+Version 1 and 2 notes remain readable and are converted without inventing session dates; newly saved or exported files use version 3. Before updating an existing facilitator browser, download its current notes and keep the file private. Once that browser saves version 3, the older deployed recorder cannot read those notes or a version 3 export: it fails closed instead of overwriting them. To recover after a rollback, reopen a version 3-compatible recorder and export the notes there; do not clear browser data. The new recorder must be deployed and verified before its new fields are available on the hosted preview.
 
 ## Pilot decision
 

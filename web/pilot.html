@@ -38,10 +38,11 @@
         <label>Device<select id="device"><option value="unknown">Not recorded</option><option value="phone">Phone</option><option value="computer">Computer</option><option value="tablet">Tablet</option></select></label>
         <label>Task order<select id="sequence" required><option value="">Choose an order</option><option value="ga-ob">1 · A globalGOV, then B NYC</option><option value="gb-oa">2 · B globalGOV, then A NYC</option><option value="oa-gb">3 · A NYC, then B globalGOV</option><option value="ob-ga">4 · B NYC, then A globalGOV</option></select></label>
       </div>
-      <div class="form-grid three">
+      <div class="form-grid two">
         <label>Task A job reference <span class="optional">· optional</span><input id="task-a" inputmode="numeric" pattern="[0-9]{1,30}" maxlength="30" placeholder="Public job reference"><small>Use the public NYC job reference only.</small></label>
         <label>Task B job reference <span class="optional">· optional</span><input id="task-b" inputmode="numeric" pattern="[0-9]{1,30}" maxlength="30" placeholder="Different public reference"></label>
         <label>Examples checked on <span class="optional">· optional</span><input id="checked-on" type="date"><small>Confirm both listings on the official site on the session day.</small></label>
+        <label>Session date <span class="optional">· optional</span><input id="session-on" type="date"><small>Enter the actual session date if known.</small></label>
       </div>
       <div class="outcome-grid">
         <fieldset><legend>globalGOV task</legend>
@@ -69,13 +70,13 @@
 
   <section class="panel" aria-labelledby="results-title">
     <div class="section-title"><div><p class="eyebrow">03 · REVIEW</p><h2 id="results-title">What you observed</h2></div><span class="tag">EXPLORATORY ONLY</span></div>
-    <div class="metrics"><div><strong id="metric-recorded">0</strong><span>Sessions recorded</span></div><div><strong id="metric-both">0</strong><span>Completed both tasks</span></div><div><strong id="metric-qualified">0</strong><span>Among both: globalGOV correct and unassisted</span></div><div><strong id="metric-issues">0</strong><span>Serious issues reported</span></div></div>
+    <div class="metrics"><div><strong id="metric-recorded">0</strong><span>Sessions recorded</span></div><div><strong id="metric-both">0</strong><span>Completed both tasks</span></div><div><strong id="metric-qualified">0</strong><span>Among both: globalGOV correct and unassisted, examples checked on session day</span></div><div><strong id="metric-issues">0</strong><span>Serious issues reported</span></div></div>
     <p id="review-note" class="muted">Record both successes and problems. Unknown answers are not counted as successes.</p>
-    <p id="timing-summary" class="muted">Comparable times require recorded examples and check date, with both tasks correct, completed without help and timed.</p>
+    <p id="timing-summary" class="muted">Comparable times require recorded examples, session date and a matching check date, with both tasks correct, completed without help and timed.</p>
     <div id="session-list" class="session-list" aria-live="polite"></div>
     <div class="file-controls"><button id="export-pilot" class="secondary" type="button">Download coded notes</button><label for="import-pilot">Restore a previous notes file</label><input id="import-pilot" type="file" accept=".json,application/json"><p>Restoring adds new codes only; existing records stay unchanged. Files are not encrypted.</p></div>
     <p id="file-status" class="form-status" role="status" aria-live="polite"></p>
-    <div class="decision"><strong>Discuss the findings before deciding.</strong><p>The provisional threshold is five participants completing both tasks and four correctly finding the official route and evidence on globalGOV without help, with no unresolved serious issue. Compare times and errors too. This is a guide for continued testing, not a claim of market demand.</p></div>
+    <div class="decision"><strong>Discuss the findings before deciding.</strong><p>The provisional threshold is five participants completing both tasks and four correctly finding the official route and evidence on globalGOV without help, with no unresolved serious issue. For the count above, record both examples and report checking them on the session date. Compare times and errors too. This is a guide for continued testing, not a claim of market demand.</p></div>
   </section>
 </main>
 <footer><div class="shell">globalGOV · NYC pilot notes stay on this device</div></footer>

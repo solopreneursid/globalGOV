@@ -25,8 +25,8 @@ function validDate(value) {
   return Number.isFinite(date.valueOf()) && date.toISOString().slice(0,10) === value;
 }
 function validTasks(value) {
-  return hasKeys(value,['a','b','checkedOn']) && ['a','b'].every(key=>value[key]===null || typeof value[key]==='string' && /^\d{1,30}$/.test(value[key])) &&
-    (!value.a || !value.b || value.a !== value.b) && validDate(value.checkedOn);
+  return hasKeys(value,['a','b','checkedOn','sessionOn']) && ['a','b'].every(key=>value[key]===null || typeof value[key]==='string' && /^\d{1,30}$/.test(value[key])) &&
+    (!value.a || !value.b || value.a !== value.b) && validDate(value.checkedOn) && validDate(value.sessionOn);
 }
 export function validateRecord(record) {
   if (!hasKeys(record,RECORD_KEYS) || !/^P(0[1-9]|[1-9][0-9])$/.test(record.id || '') ||
@@ -42,13 +42,17 @@ export function parsePilotData(text) {
   if (typeof text !== 'string' || new TextEncoder().encode(text).length > MAX_IMPORT_BYTES) throw new Error('The pilot file is too large or unreadable.');
   let data;
   try { data=JSON.parse(text); } catch { throw new Error('The pilot file is not valid JSON.'); }
-  if (!hasKeys(data,['schemaVersion','study','sessions']) || ![1,2].includes(data.schemaVersion) || data.study !== 'nyc-pilot' ||
+  if (!hasKeys(data,['schemaVersion','study','sessions']) || ![1,2,3].includes(data.schemaVersion) || data.study !== 'nyc-pilot' ||
       !Array.isArray(data.sessions) || data.sessions.length > MAX_SESSIONS) throw new Error('This is not a supported NYC pilot file.');
   const ids=new Set();
   const sessions=data.sessions.map(record=>{
     if (data.schemaVersion===1) {
       if (!hasKeys(record,LEGACY_RECORD_KEYS)) throw new Error('A session contains invalid or unsupported information.');
-      return {...record,tasks:{a:null,b:null,checkedOn:null}};
+      return {...record,tasks:{a:null,b:null,checkedOn:null,sessionOn:null}};
+    }
+    if (data.schemaVersion===2) {
+      if (!hasKeys(record,RECORD_KEYS) || !hasKeys(record.tasks,['a','b','checkedOn'])) throw new Error('A session contains invalid or unsupported information.');
+      return {...record,tasks:{...record.tasks,sessionOn:null}};
     }
     return record;
   });
@@ -61,7 +65,7 @@ export function parsePilotData(text) {
 }
 
 export function encodePilotData(sessions) {
-  const text=JSON.stringify({schemaVersion:2,study:'nyc-pilot',sessions},null,2);
+  const text=JSON.stringify({schemaVersion:3,study:'nyc-pilot',sessions},null,2);
   parsePilotData(text);
   return `${text}\n`;
 }
@@ -78,14 +82,17 @@ export function mergePilotData(current, incoming) {
 export function summarizePilot(sessions) {
   parsePilotData(encodePilotData(sessions));
   const accurateUnassisted = result => result.completed==='yes' && result.route==='yes' && result.evidence==='yes' && result.help==='no';
-  const comparable=sessions.filter(s=>s.tasks.a && s.tasks.b && s.tasks.checkedOn && accurateUnassisted(s.globalgov) && accurateUnassisted(s.official) && s.globalgov.seconds!==null && s.official.seconds!==null);
+  const checkedOnSessionDay = s => Boolean(s.tasks.a && s.tasks.b && s.tasks.checkedOn && s.tasks.sessionOn && s.tasks.checkedOn===s.tasks.sessionOn);
+  const comparable=sessions.filter(s=>checkedOnSessionDay(s) && accurateUnassisted(s.globalgov) && accurateUnassisted(s.official) && s.globalgov.seconds!==null && s.official.seconds!==null);
   return {
     recorded:sessions.length,
     completedBoth:sessions.filter(s=>s.globalgov.completed==='yes' && s.official.completed==='yes').length,
     globalgovUnassisted:sessions.filter(s=>s.globalgov.completed==='yes' && s.official.completed==='yes' && s.globalgov.route==='yes' && s.globalgov.evidence==='yes' && s.globalgov.help==='no').length,
+    decisionEligible:sessions.filter(s=>s.official.completed==='yes' && accurateUnassisted(s.globalgov) && checkedOnSessionDay(s)).length,
     concerns:sessions.filter(s=>s.issue==='yes').length,
     issuesUnchecked:sessions.filter(s=>s.issue==='unknown').length,
-    taskContextMissing:sessions.filter(s=>!s.tasks.a || !s.tasks.b || !s.tasks.checkedOn).length,
+    taskContextMissing:sessions.filter(s=>!s.tasks.a || !s.tasks.b || !s.tasks.checkedOn || !s.tasks.sessionOn).length,
+    taskDateMismatch:sessions.filter(s=>s.tasks.checkedOn && s.tasks.sessionOn && s.tasks.checkedOn!==s.tasks.sessionOn).length,
     timedPairs:comparable.length,
     globalgovFaster:comparable.filter(s=>s.globalgov.seconds<s.official.seconds).length,
     officialFaster:comparable.filter(s=>s.official.seconds<s.globalgov.seconds).length,
