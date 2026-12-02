@@ -39,6 +39,16 @@ test('successful workflow runs with skipped jobs are bypassed without discarding
   assert.equal(await findPreviousRun({token:'test',runId:'10',fetcher:api([accepted(9)],{9:[candidate(9,'skipped')]})}),null);
 });
 
+test('a separately protected staging job does not hide the candidate outcome',async()=>{
+  const staging=(id,conclusion='skipped')=>({run_id:id,name:'staging-preview',status:'completed',conclusion});
+  assert.equal(await findPreviousRun({token:'test',runId:'10',fetcher:api([accepted(9)],{9:[candidate(9),staging(9)]})}),9);
+  assert.equal(await findPreviousRun({token:'test',runId:'10',fetcher:api([accepted(9)],{9:[staging(9,'success'),candidate(9)]})}),9);
+  assert.equal(await findPreviousRun({token:'test',runId:'10',fetcher:api([accepted(9)],{9:[candidate(9,'skipped'),staging(9)]})}),null);
+  await assert.rejects(findPreviousRun({token:'test',runId:'10',fetcher:api([accepted(9)],{9:[candidate(9),candidate(9)]})}),/invalid/);
+  await assert.rejects(findPreviousRun({token:'test',runId:'10',fetcher:api([accepted(9)],{9:[candidate(9),{...staging(9),name:'unknown'}]})}),/invalid/);
+  await assert.rejects(findPreviousRun({token:'test',runId:'10',fetcher:api([accepted(9)],{9:[candidate(9),staging(8)]})}),/invalid/);
+});
+
 test('incomplete, failed or unexpected job history never authorizes a new bootstrap',async()=>{
   await assert.rejects(findPreviousRun({token:'test',runId:'10',fetcher:async()=>new Response('',{status:503})}),/HTTP 503/);
   await assert.rejects(findPreviousRun({token:'test',runId:'10',fetcher:async()=>new Response('{invalid')}),/invalid/);

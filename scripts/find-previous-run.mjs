@@ -49,10 +49,11 @@ export async function findPreviousRun({ token, runId, fetcher = fetch } = {}) {
     jobsURL.searchParams.set('filter','latest');
     jobsURL.searchParams.set('per_page','100');
     const jobs = await readGitHubJSON(jobsURL);
-    if (jobs?.total_count !== 1 || !Array.isArray(jobs.jobs) || jobs.jobs.length !== 1) throw new Error('Candidate job history is incomplete; do not bootstrap.');
-    const job = jobs.jobs[0];
-    if (job?.run_id !== id || job.name !== 'candidate' || job.status !== 'completed') throw new Error('Candidate job history is invalid; do not bootstrap.');
-    return job.conclusion;
+    if (!Array.isArray(jobs?.jobs) || !Number.isSafeInteger(jobs.total_count) || jobs.total_count !== jobs.jobs.length || jobs.jobs.length < 1 || jobs.jobs.length > 2) throw new Error('Candidate job history is incomplete; do not bootstrap.');
+    const names = jobs.jobs.map(job => job?.name);
+    if (names.filter(name => name === 'candidate').length !== 1 || names.filter(name => name === 'staging-preview').length > 1 || names.some(name => !['candidate','staging-preview'].includes(name)) ||
+        jobs.jobs.some(job => job.run_id !== id || job.status !== 'completed')) throw new Error('Candidate job history is invalid; do not bootstrap.');
+    return jobs.jobs.find(job => job.name === 'candidate').conclusion;
   });
   if (!previous && payload.total_count > payload.workflow_runs.length) throw new Error('Workflow history exceeds the inspection limit; do not bootstrap.');
   return previous;
