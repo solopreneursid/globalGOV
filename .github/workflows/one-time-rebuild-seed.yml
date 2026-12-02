@@ -1,28 +1,19 @@
-name: globalGOV one-time continuation test
+name: globalGOV preview credential availability
 on:
   pull_request:
     branches: [main]
     paths: ['.github/workflows/one-time-rebuild-seed.yml']
 permissions: {}
 jobs:
-  dispatch:
-    if: github.repository == 'solopreneursid/globalGOV' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'infra/start-rebuild-seed-20261202' && github.event.pull_request.base.ref == 'main'
+  inspect:
+    if: github.repository == 'solopreneursid/globalGOV' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'infra/start-rebuild-seed-20261202'
     runs-on: ubuntu-latest
-    timeout-minutes: 3
-    permissions:
-      actions: write
-      contents: read
+    timeout-minutes: 2
     steps:
-      - name: Start exactly one continuation from the accepted checkpoint
+      - name: Report whether required preview configuration is available
         env:
-          GH_TOKEN: ${{ github.token }}
+          PREVIEW_TOKEN: ${{ secrets.GLOBALGOV_PREVIEW_TOKEN }}
+          ACCOUNT_ID: ${{ vars.GLOBALGOV_CF_ACCOUNT_ID }}
         run: |
-          set -euo pipefail
-          previous="$(gh api 'repos/solopreneursid/globalGOV/actions/workflows/rebuild-refresh.yml/runs?branch=main&event=workflow_dispatch&per_page=1' --jq '.total_count')"
-          state="$(gh api 'repos/solopreneursid/globalGOV/actions/runs/46818250122' --jq '[.head_branch,.event,.status,.conclusion] | join(" ")')"
-          if [ "$previous" != "1" ] || [ "$state" != 'main workflow_dispatch completed success' ]; then
-            echo 'Expected exactly the verified first candidate; do not dispatch.' >&2
-            exit 1
-          fi
-          gh api --method POST 'repos/solopreneursid/globalGOV/actions/workflows/rebuild-refresh.yml/dispatches' -f ref=main
-          echo 'Continuation dispatch accepted; scheduled execution and publication remain disabled.'
+          if [ -n "$PREVIEW_TOKEN" ]; then echo 'preview_credential=available'; else echo 'preview_credential=missing'; fi
+          if [ -n "$ACCOUNT_ID" ]; then echo 'account_variable=available'; else echo 'account_variable=missing'; fi
