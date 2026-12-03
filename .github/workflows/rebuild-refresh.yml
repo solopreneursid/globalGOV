@@ -37,7 +37,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           # Updating code requires a reviewed change to this immutable commit.
-          ref: 016a5b54339215aa31b28439021b89db3c925123
+          ref: d7be8cc558689c882aae5d43898775b11c0b35f4
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -127,7 +127,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 016a5b54339215aa31b28439021b89db3c925123
+          ref: d7be8cc558689c882aae5d43898775b11c0b35f4
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -160,4 +160,4 @@ jobs:
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.GLOBALGOV_CF_ACCOUNT_ID }}
           GLOBALGOV_PREVIEW_TOKEN: ${{ secrets.GLOBALGOV_PREVIEW_TOKEN }}
-        run: GITHUB_SHA=016a5b54339215aa31b28439021b89db3c925123 node scripts/publish-preview.mjs "$RUNNER_TEMP/globalgov-preview-worker" "$RUNNER_TEMP/publication-checkpoint"
+        run: GITHUB_SHA=d7be8cc558689c882aae5d43898775b11c0b35f4 node scripts/publish-preview.mjs "$RUNNER_TEMP/globalgov-preview-worker" "$RUNNER_TEMP/publication-checkpoint"
