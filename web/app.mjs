@@ -19,6 +19,9 @@ let listBlocked = Boolean(initialList.issue);
 let listIssue = initialList.issue;
 let preferences = normalizePreferences(readObject(PREFERENCES_KEY));
 let search = '';
+let place = '';
+let entryOnly = false;
+let remoteOnly = false;
 let shown = PAGE;
 let storageWarningShown = false;
 
@@ -268,6 +271,9 @@ function card(record, unavailable = false, now = new Date()) {
       meta.append(el('span',past || days !== null && days <= 7 ? 'pill warn' : 'pill',label));
     } else meta.append(el('span','pill warn',record.deadlineRaw ? `Date: ${record.deadlineRaw}` : 'No fixed date provided'));
     if (record.employment) meta.append(el('span','pill',record.employment));
+    if (record.careerLevel) meta.append(el('span','pill',record.careerLevel));
+    const pay = [record.salaryFrom, record.salaryTo].filter(Boolean).join(' – ');
+    if (pay) meta.append(el('span','pill',`Pay: ${pay}${record.salaryFrequency ? ' (' + record.salaryFrequency + ')' : ''}`));
     box.append(meta);
     if (hasPreferences(preferences)) {
       const matched=rankOpportunity(record,preferences).matched;
@@ -288,7 +294,9 @@ function card(record, unavailable = false, now = new Date()) {
   }
   const bottom = el('div','card-bottom');
   bottom.append(el('span','reference',`Reference ${record.reference || 'not provided'} · ${unavailable ? 'Saved on this device' : 'Official dataset'}`));
-  if (!unavailable) bottom.append(link('View official source',record.evidenceUrl));
+  if (!unavailable) {
+    bottom.append(link('View official source',record.evidenceUrl),link('Search NYC Jobs by reference',record.applyUrl));
+  }
   box.append(bottom);
   const details = el('details','details');
   details.append(el('summary','',unavailable ? 'Your notes and status' : 'See requirements and next steps'));
@@ -320,8 +328,17 @@ function render() {
   const showSaved = $('#view').value === 'saved';
   const country = $('#country').value, deadline = $('#deadline').value;
   const words = search.toLocaleLowerCase().trim().split(/\s+/).filter(Boolean);
+  const places = place.toLowerCase().split(/[\s,]+/).filter(Boolean);
+  $('#entry').setAttribute('aria-pressed',String(entryOnly));
+  $('#remote').setAttribute('aria-pressed',String(remoteOnly));
+  $('#closing').setAttribute('aria-pressed',String(deadline === 'upcoming'));
   const ranking = hasPreferences(preferences);
   let records = catalogue.opportunities.filter(r => {
+    if (!showSaved && daysUntilDate(r.deadlineDate,now) < 0) return false;
+    if (entryOnly && !/\bentry[ -]level\b/i.test(r.careerLevel || '')) return false;
+    if (remoteOnly && !/^(?:fully remote|remote|work from home)(?:$|\s*[-,(])/i.test(r.location || '')) return false;
+    const geography = [r.location,r.jurisdiction,r.country,r.sourceId === 'nyc-jobs' ? 'NYC USA' : ''].join(' ').toLowerCase();
+    if (!places.every(word=>geography.includes(word))) return false;
     if (showSaved && !saved[r.id]) return false;
     if (country && r.country !== country) return false;
     if (deadline === 'known' && !r.deadlineDate || deadline === 'unknown' && r.deadlineDate || deadline === 'upcoming' && !dateIsUpcoming(r.deadlineDate,now)) return false;
@@ -331,7 +348,7 @@ function render() {
     .sort((a,b) => (deadline === 'upcoming' ? a.record.deadlineDate.localeCompare(b.record.deadlineDate) : 0) || b.score-a.score || (b.record.postedDate || '').localeCompare(a.record.postedDate || '') || a.record.title.localeCompare(b.record.title))
     .map(item=>item.record);
   const ids = new Set(catalogue.opportunities.map(x => x.id));
-  const unavailable = showSaved && !country && !deadline && !words.length ? Object.entries(saved).filter(([id])=>!ids.has(id)).map(([id,value])=>({id,...value,unavailable:true})) : [];
+  const unavailable = showSaved && !country && !deadline && !places.length && !entryOnly && !remoteOnly && !words.length ? Object.entries(saved).filter(([id])=>!ids.has(id)).map(([id,value])=>({id,...value,unavailable:true})) : [];
   records = records.concat(unavailable);
   const count = records.length;
   $('#result-count').textContent = `${count} ${count === 1 ? 'opportunity' : 'opportunities'}${showSaved ? ' in your list' : ' in this catalogue'}`;
@@ -340,12 +357,19 @@ function render() {
     if (showSaved) container.append(empty('Your list is quiet for now','Save an opportunity to keep it here, or clear your filters.'));
     else if (!catalogueAvailable) container.append(empty('We could not load the catalogue','Please try again later. Your saved list is still on this device.'));
     else if (!catalogue.sources.length) container.append(empty('Opportunities are not available yet','A verified source needs a successful collection before results can appear here.'));
-    else container.append(empty('No matches found','Try a different search or clear your filters.'));
+    else {
+      const message = remoteOnly ? 'No matching postings explicitly list a remote work location.' : 'Try a different keyword or location.';
+      const notice = empty('No matches found',message);
+      const portals = el('a','','Browse official portals by country');
+      portals.href = '#portal-heading';
+      notice.append(portals);
+      container.append(notice);
+    }
   } else for (const record of records.slice(0,shown)) container.append(card(record,Boolean(record.unavailable),now));
   $('#more').hidden = count <= shown;
   updateSourceSummary();
 }
-function resetFilters() { $('#search').value=''; search=''; $('#country').value=''; $('#deadline').value=''; $('#view').value='all'; shown=PAGE; render(); }
+function resetFilters() { place=''; entryOnly=false; remoteOnly=false; $('#place').value=''; $('#search').value=''; search=''; $('#country').value=''; $('#deadline').value=''; $('#view').value='all'; shown=PAGE; render(); }
 function displayPreferences() {
   $('#interests').value=preferences.interests;
   $('#preferred-location').value=preferences.location;
@@ -361,7 +385,10 @@ $('#clear-preferences').addEventListener('click',()=>{
   const next=normalizePreferences();
   if (persist(PREFERENCES_KEY,next)) { preferences=next; shown=PAGE; displayPreferences(); render(); }
 });
-$('#search-form').addEventListener('submit',event=>{ event.preventDefault();search=$('#search').value;shown=PAGE;render();$('#main').scrollIntoView({behavior:'smooth'}); });
+$('#search-form').addEventListener('submit',event=>{ event.preventDefault();search=$('#search').value;place=$('#place').value;shown=PAGE;render();$('#main').scrollIntoView({behavior:'smooth'}); });
+$('#entry').addEventListener('click',()=>{entryOnly=!entryOnly;shown=PAGE;render();});
+$('#remote').addEventListener('click',()=>{remoteOnly=!remoteOnly;shown=PAGE;render();});
+$('#closing').addEventListener('click',()=>{const date=$('#deadline');date.value=date.value==='upcoming'?'':'upcoming';shown=PAGE;render();});
 for (const name of ['country','deadline','view']) $(`#${name}`).addEventListener('change',()=>{shown=PAGE;render();});
 $('#reset').addEventListener('click',resetFilters);
 $('#more').addEventListener('click',()=>{shown+=PAGE;render();});
