@@ -28,16 +28,14 @@ concurrency:
   cancel-in-progress: false
 jobs:
   candidate:
-    # The schedule is deliberately disabled even if repository variables exist.
-    # A reviewed change is required after the manual seed and backup succeed.
-    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
           # Updating code requires a reviewed change to this immutable commit.
-          ref: d7be8cc558689c882aae5d43898775b11c0b35f4
+          ref: 1ce6092873b8c8e22f2d46c67ce4607d2bb3e8a5
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -119,7 +117,7 @@ jobs:
 
   staging-preview:
     needs: candidate
-    if: github.event_name == 'workflow_dispatch' && inputs.rehearse_staging == true
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.rehearse_staging == true))
     # Configure branch protection and the credential on this environment before use.
     environment: globalgov-staging
     runs-on: ubuntu-latest
@@ -127,7 +125,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: d7be8cc558689c882aae5d43898775b11c0b35f4
+          ref: 1ce6092873b8c8e22f2d46c67ce4607d2bb3e8a5
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -160,4 +158,4 @@ jobs:
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.GLOBALGOV_CF_ACCOUNT_ID }}
           GLOBALGOV_PREVIEW_TOKEN: ${{ secrets.GLOBALGOV_PREVIEW_TOKEN }}
-        run: GITHUB_SHA=d7be8cc558689c882aae5d43898775b11c0b35f4 node scripts/publish-preview.mjs "$RUNNER_TEMP/globalgov-preview-worker" "$RUNNER_TEMP/publication-checkpoint"
+        run: GITHUB_SHA=1ce6092873b8c8e22f2d46c67ce4607d2bb3e8a5 node scripts/publish-preview.mjs "$RUNNER_TEMP/globalgov-preview-worker" "$RUNNER_TEMP/publication-checkpoint"
