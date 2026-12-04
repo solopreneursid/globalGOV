@@ -29,7 +29,16 @@ function validTasks(value) {
     (!value.a || !value.b || value.a !== value.b) && validDate(value.checkedOn) && validDate(value.sessionOn);
 }
 export function validateRecord(record) {
-  if (!hasKeys(record,RECORD_KEYS) || !/^P(0[1-9]|[1-9][0-9])$/.test(record.id || '') ||
+  if (record && Object.hasOwn(record,'minute')) {
+    const m=record.minute;
+    if (!hasKeys(record,[...RECORD_KEYS,'minute']) || !hasKeys(m,['source','employer','help','requirement','seconds']) ||
+        ![m.source,m.employer].every(v=>v===null || typeof v==='string' && /^\d{1,30}$/.test(v)) ||
+        !YES_NO.has(m.help) || !YES_NO.has(m.requirement) ||
+        !(m.seconds===null || Number.isInteger(m.seconds) && m.seconds>=1 && m.seconds<=3600)) {
+      throw new Error('The entry-level task contains invalid information.');
+    }
+  }
+  if (!(hasKeys(record,RECORD_KEYS) || hasKeys(record,[...RECORD_KEYS,'minute'])) || !/^P(0[1-9]|[1-9][0-9])$/.test(record.id || '') ||
       !SEQUENCES.has(record.sequence) || !DEVICES.has(record.device) || !validOutcome(record.globalgov) ||
       !validOutcome(record.official) || !validTasks(record.tasks) || !YES_NO.has(record.issue) || typeof record.note !== 'string' ||
       record.note.length > 400 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(record.note) || record.consent !== true) {
@@ -42,7 +51,7 @@ export function parsePilotData(text) {
   if (typeof text !== 'string' || new TextEncoder().encode(text).length > MAX_IMPORT_BYTES) throw new Error('The pilot file is too large or unreadable.');
   let data;
   try { data=JSON.parse(text); } catch { throw new Error('The pilot file is not valid JSON.'); }
-  if (!hasKeys(data,['schemaVersion','study','sessions']) || ![1,2,3].includes(data.schemaVersion) || data.study !== 'nyc-pilot' ||
+  if (!hasKeys(data,['schemaVersion','study','sessions']) || ![1,2,3,4].includes(data.schemaVersion) || data.study !== 'nyc-pilot' ||
       !Array.isArray(data.sessions) || data.sessions.length > MAX_SESSIONS) throw new Error('This is not a supported NYC pilot file.');
   const ids=new Set();
   const sessions=data.sessions.map(record=>{
@@ -51,9 +60,19 @@ export function parsePilotData(text) {
       return {...record,tasks:{a:null,b:null,checkedOn:null,sessionOn:null}};
     }
     if (data.schemaVersion===2) {
-      if (!hasKeys(record,RECORD_KEYS) || !hasKeys(record.tasks,['a','b','checkedOn'])) throw new Error('A session contains invalid or unsupported information.');
+      if (record && Object.hasOwn(record,'minute')) {
+    const m=record.minute;
+    if (!hasKeys(record,[...RECORD_KEYS,'minute']) || !hasKeys(m,['source','employer','help','requirement','seconds']) ||
+        ![m.source,m.employer].every(v=>v===null || typeof v==='string' && /^\d{1,30}$/.test(v)) ||
+        !YES_NO.has(m.help) || !YES_NO.has(m.requirement) ||
+        !(m.seconds===null || Number.isInteger(m.seconds) && m.seconds>=1 && m.seconds<=3600)) {
+      throw new Error('The entry-level task contains invalid information.');
+    }
+  }
+  if (!(hasKeys(record,RECORD_KEYS) || hasKeys(record,[...RECORD_KEYS,'minute'])) || !hasKeys(record.tasks,['a','b','checkedOn'])) throw new Error('A session contains invalid or unsupported information.');
       return {...record,tasks:{...record.tasks,sessionOn:null}};
     }
+    if (data.schemaVersion===3 && !hasKeys(record,RECORD_KEYS)) throw new Error('Invalid version 3 session.');
     return record;
   });
   for (const record of sessions) {
@@ -65,7 +84,7 @@ export function parsePilotData(text) {
 }
 
 export function encodePilotData(sessions) {
-  const text=JSON.stringify({schemaVersion:3,study:'nyc-pilot',sessions},null,2);
+  const text=JSON.stringify({schemaVersion:sessions.some(s=>s && Object.hasOwn(s,'minute')) ? 4 : 3,study:'nyc-pilot',sessions},null,2);
   parsePilotData(text);
   return `${text}\n`;
 }
@@ -98,4 +117,9 @@ export function summarizePilot(sessions) {
     officialFaster:comparable.filter(s=>s.official.seconds<s.globalgov.seconds).length,
     tied:comparable.filter(s=>s.globalgov.seconds===s.official.seconds).length,
   };
+}
+
+export function minuteSuccess(m) {
+  return Boolean(m && m.source && m.source===m.employer && m.requirement==='yes' &&
+    m.help==='no' && m.seconds!==null && m.seconds<=60);
 }

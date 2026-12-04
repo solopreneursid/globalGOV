@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { encodePilotData, mergePilotData, parsePilotData, summarizePilot, validateRecord } from '../web/pilot-data.mjs';
+import { encodePilotData, mergePilotData, parsePilotData, summarizePilot, minuteSuccess, validateRecord } from '../web/pilot-data.mjs';
 
 const outcome=(values={})=>({completed:'yes',route:'yes',evidence:'yes',help:'no',seconds:120,...values});
 const record=(id='P01',values={})=>({id,sequence:'ga-ob',device:'phone',globalgov:outcome(),official:outcome(),issue:'no',note:'The date label was clear.',consent:true,tasks:{a:'793614',b:'813376',checkedOn:'2026-12-02',sessionOn:'2026-12-02'},...values});
@@ -19,7 +19,7 @@ test('pilot restore adds new codes and preserves existing edits',()=>{
   assert.deepEqual(result,{sessions:[current,added],added:1,skipped:1});
   assert.throws(()=>parsePilotData(JSON.stringify({schemaVersion:3,study:'nyc-pilot',sessions:[added,added]})),/duplicate/);
   assert.throws(()=>parsePilotData('{broken'),/valid JSON/);
-  assert.throws(()=>parsePilotData(JSON.stringify({schemaVersion:4,study:'nyc-pilot',sessions:[]})),/not a supported/);
+  assert.throws(()=>parsePilotData(JSON.stringify({schemaVersion:5,study:'nyc-pilot',sessions:[]})),/not a supported/);
   assert.throws(()=>parsePilotData('x'.repeat(128*1024+1)),/too large/);
 });
 
@@ -65,4 +65,15 @@ test('timing comparisons exclude incomplete, assisted and inaccurate task pairs'
   const sessions=[record('P01',{globalgov:outcome({seconds:90}),official:outcome({seconds:120})}),record('P02',{globalgov:outcome({seconds:130}),official:outcome({seconds:120})}),record('P03',{globalgov:outcome({help:'yes',seconds:20})}),record('P04',{official:outcome({evidence:'unknown'})}),record('P05',{official:outcome({seconds:null})})];
   const summary=summarizePilot(sessions);
   assert.equal(summary.timedPairs,2); assert.equal(summary.globalgovFaster,1); assert.equal(summary.officialFaster,1); assert.equal(summary.tied,0);
+});
+
+test('entry-level results survive backup and require exact matching evidence within one minute',()=>{
+  const m={source:'1234',employer:'1234',help:'no',requirement:'yes',seconds:60};
+  const sessions=[record('P01',{minute:m}),record('P02')];
+  assert.deepEqual(parsePilotData(encodePilotData(sessions)),sessions);
+  assert.equal(minuteSuccess(m),true);
+  for (const override of [{seconds:61},{seconds:null},{employer:null},{employer:'5678'},{help:'yes'},{requirement:'unknown'}]) {
+    assert.equal(minuteSuccess({...m,...override}),false);
+  }
+  assert.throws(()=>encodePilotData([record('P01',{minute:{...m,source:'name'}})]));
 });

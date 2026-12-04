@@ -12,6 +12,23 @@
 <a class="skip" href="#sessions">Skip to session notes</a>
 <header><div class="shell header-row"><a class="brand" href="./">global<span>GOV</span></a><span>NYC PILOT · FACILITATOR WORKSPACE</span></div></header>
 <main class="shell">
+  <section id="try" class="panel" aria-labelledby="try-title">
+    <h1 id="try-title">Try a one-minute job search</h1>
+    <p>Anyone looking for work can try this exercise. The jobs in this pilot are in New York City. Find an entry-level role that interests you, check one published requirement, and open the matching vacancy on NYC Jobs.</p>
+    <p>Start the timer, then use the link to search in a new tab. Come back and stop when you reach the matching vacancy or decide to stop. Applying is optional and outside this exercise.</p>
+    <button type="button" id="try-clock">Start timer</button>
+    <a href="./" target="_blank" rel="noopener noreferrer">Open job search in a new tab</a>
+    <p id="try-status" role="status"></p>
+    <div class="form-grid two">
+      <label>Job reference on globalGOV<input id="try-source" inputmode="numeric" maxlength="30"></label>
+      <label>Job reference on NYC Jobs<input id="try-employer" inputmode="numeric" maxlength="30"></label>
+      <label>Checked a requirement?<select id="try-requirement"><option value="unknown">Not checked</option><option value="yes">Yes</option><option value="no">No</option></select></label>
+      <label>Needed help?<select id="try-help"><option value="unknown">Not recorded</option><option value="yes">Yes</option><option value="no">No</option></select></label>
+      <label>Where did you stop?<select id="try-step"><option>Not recorded</option><option>Finding an entry-level job</option><option>Checking a requirement</option><option>Finding the vacancy on NYC Jobs</option><option>Reached the matching vacancy</option></select></label>
+    </div>
+    <button type="button" id="try-download">Download my result</button>
+    <p>Your answers stay in this tab. To share them, download the result and send it to the person running your session. You can leave without sharing.</p>
+  </section>
   <section class="intro" aria-labelledby="page-title">
     <p class="eyebrow">A SMALL TEST WITH REAL JOBSEEKERS</p>
     <h1 id="page-title">Learn what helps<br><em>people move forward.</em></h1>
@@ -19,6 +36,7 @@
     <div class="intro-links"><a href="./" target="_blank" rel="noopener noreferrer">Open globalGOV preview <span aria-hidden="true">↗</span></a><a href="https://cityjobs.nyc.gov/jobs" target="_blank" rel="noopener noreferrer">Open NYC jobs <span aria-hidden="true">↗</span></a></div>
   </section>
 
+  <details><summary>Invitation for jobseekers</summary><p>Would you spend 15 minutes testing a government job search using NYC listings with me? You can use a phone or computer. Participation is voluntary. With your permission I’ll record how the search went under a participant code. You won’t need to share a résumé or submit an application.</p></details>
   <aside class="privacy-note"><strong>Keep this study private.</strong> Ask permission before taking coded notes. Do not enter names, contact details, resumes, application content or personal qualifications. Records stay in this browser on this device; they are not sent to globalGOV. Clearing browser data can erase them. Downloads include anything you type.</aside>
 
   <section class="panel steps" aria-labelledby="prepare-title">
@@ -60,6 +78,17 @@
           <label>Time in seconds <span class="optional">· optional</span><input id="o-seconds" type="number" min="1" max="3600" step="1" inputmode="numeric" placeholder="e.g. 120"></label>
         </fieldset>
       </div>
+      <fieldset><legend>One-minute entry-level task</legend>
+        <p>After the comparison tasks, ask the participant to find an entry-level city job, check one requirement and open the matching employer listing. Stop timing when they get there or stop trying.</p>
+        <button type="button" class="secondary" id="task-clock">Start timer</button>
+        <p id="clock-status" role="status"></p>
+        <div class="form-grid two">
+          <label>Elapsed seconds<input id="minute-seconds" type="number" min="1" max="3600" step="1"></label>
+          <label>Public reference on globalGOV<input id="minute-source" inputmode="numeric" pattern="[0-9]{1,30}" maxlength="30"></label>
+          <label>Public reference on employer listing<input id="minute-employer" inputmode="numeric" pattern="[0-9]{1,30}" maxlength="30"></label>
+          <label>Needed help?<select id="minute-help"><option value="unknown">Not checked</option><option value="yes">Yes</option><option value="no">No</option></select></label>
+          <label>Checked one published requirement?<select id="minute-requirement"><option value="unknown">Not checked</option><option value="yes">Yes</option><option value="no">No</option></select></label>
+        </div></fieldset>
       <div class="form-grid two"><label>Serious trust or accessibility issue observed?<select id="issue"><option value="unknown">Not checked</option><option value="yes">Yes — investigate</option><option value="no">No issue observed</option></select></label>
       <label>Non-identifying feedback <span class="optional">· optional</span><textarea id="note" maxlength="400" rows="3" placeholder="Describe the product issue, without personal details."></textarea><small>Do not include names or personal circumstances.</small></label></div>
       <label class="checkbox"><input id="consent" type="checkbox" required> I asked the participant for permission to take coded notes.</label>
@@ -72,6 +101,7 @@
     <div class="section-title"><div><p class="eyebrow">03 · REVIEW</p><h2 id="results-title">What you observed</h2></div><span class="tag">EXPLORATORY ONLY</span></div>
     <div class="metrics"><div><strong id="metric-recorded">0</strong><span>Sessions recorded</span></div><div><strong id="metric-both">0</strong><span>Completed both tasks</span></div><div><strong id="metric-qualified">0</strong><span>Among both: globalGOV correct and unassisted, examples checked on session day</span></div><div><strong id="metric-issues">0</strong><span>Serious issues reported</span></div></div>
     <p id="review-note" class="muted">Record both successes and problems. Unknown answers are not counted as successes.</p>
+    <p id="minute-summary" aria-live="polite"></p>
     <p id="timing-summary" class="muted">Comparable times require recorded examples, session date and a matching check date, with both tasks correct, completed without help and timed.</p>
     <div id="session-list" class="session-list" aria-live="polite"></div>
     <div class="file-controls"><button id="export-pilot" class="secondary" type="button">Download coded notes</button><label for="import-pilot">Restore a previous notes file</label><input id="import-pilot" type="file" accept=".json,application/json"><p>Restoring adds new codes only; existing records stay unchanged. Files are not encrypted.</p></div>

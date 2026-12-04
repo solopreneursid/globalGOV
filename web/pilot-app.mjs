@@ -1,4 +1,4 @@
-import { STORAGE_KEY, MAX_IMPORT_BYTES, encodePilotData, mergePilotData, parsePilotData, summarizePilot, validateRecord } from './pilot-data.mjs';
+import { STORAGE_KEY, MAX_IMPORT_BYTES, encodePilotData, mergePilotData, parsePilotData, summarizePilot, minuteSuccess, validateRecord } from './pilot-data.mjs';
 
 const $ = id => document.getElementById(id);
 const form=$('pilot-form'), storageStatus=$('storage-status'), formStatus=$('form-status'), fileStatus=$('file-status');
@@ -56,13 +56,39 @@ function setOutcome(prefix,value) {
   $(`${prefix}-seconds`).value=value.seconds ?? '';
 }
 
+let clockStart=null;
+function clearClock() {
+  clockStart=null;
+  $('task-clock').textContent='Start timer';
+  $('clock-status').textContent='';
+}
+$('task-clock').addEventListener('click',()=>{
+  if (clockStart===null) {
+    clockStart=performance.now();
+    $('task-clock').textContent='Stop timer';
+    $('clock-status').textContent='Timing the entry-level task.';
+  } else {
+    const seconds=Math.max(1,Math.ceil((performance.now()-clockStart)/1000));
+    clearClock();
+    $('minute-seconds').value=seconds;
+    $('clock-status').textContent='Stopped after '+seconds+' seconds.';
+  }
+});
+function readMinute() {
+  const m={source:$('minute-source').value.trim() || null,employer:$('minute-employer').value.trim() || null,
+    seconds:$('minute-seconds').value ? Number($('minute-seconds').value) : null,
+    help:$('minute-help').value || 'unknown',requirement:$('minute-requirement').value || 'unknown'};
+  return m.source || m.employer || m.seconds!==null || m.help!=='unknown' || m.requirement!=='unknown' ? {minute:m} : {};
+}
 function resetForm() {
-  form.reset(); editingId=null; saveButton.textContent='Save session'; cancelButton.hidden=true;
+  clearClock(); form.reset(); editingId=null; saveButton.textContent='Save session'; cancelButton.hidden=true;
 }
 
 function editRecord(id) {
   const record=sessions.find(item=>item.id===id);
   if (!record || storageBlocked) return;
+  clearClock();
+  for (const key of ['source','employer','seconds','help','requirement']) $('minute-'+key).value=record.minute?.[key] ?? (['help','requirement'].includes(key) ? 'unknown' : '');
   editingId=id; $('participant-id').value=record.id; $('sequence').value=record.sequence; $('device').value=record.device;
   $('task-a').value=record.tasks.a || ''; $('task-b').value=record.tasks.b || ''; $('checked-on').value=record.tasks.checkedOn || ''; $('session-on').value=record.tasks.sessionOn || '';
   setOutcome('g',record.globalgov); setOutcome('o',record.official);
@@ -80,6 +106,7 @@ function addText(parent,tag,text,className) {
 function render() {
   if (storageBlocked) {
     for (const id of ['metric-recorded','metric-both','metric-qualified','metric-issues']) $(id).textContent='—';
+    $('minute-summary').textContent='';
     $('review-note').textContent='Notes cannot be interpreted until local storage is available.';
     $('timing-summary').textContent='Comparable times are unavailable until local storage is available.';
     list.replaceChildren(); addText(list,'p','Session notes are currently unavailable.','muted'); return;
@@ -89,6 +116,8 @@ function render() {
   $('metric-both').textContent=summary.completedBoth;
   $('metric-qualified').textContent=summary.decisionEligible;
   $('metric-issues').textContent=summary.concerns;
+  const attempted=sessions.filter(s=>s.minute);
+  $('minute-summary').textContent=attempted.length ? attempted.filter(s=>minuteSuccess(s.minute)).length+' of '+attempted.length+' recorded entry-level tasks reached the matching vacancy and checked a requirement within 60 seconds without help.' : 'No entry-level tasks recorded yet.';
   const warnings=[];
   if(summary.issuesUnchecked) warnings.push(`${summary.issuesUnchecked} session(s) have not been checked for serious issues.`);
   if(summary.taskContextMissing) warnings.push(`${summary.taskContextMissing} session(s) lack one or both job references, the date checked or the session date.`);
@@ -105,6 +134,7 @@ function render() {
     addText(details,'p',`Completed: globalGOV ${record.globalgov.completed}; NYC ${record.official.completed}. Serious issue: ${record.issue}.`);
     addText(details,'p',`Task A: ${record.tasks.a || 'not recorded'}; task B: ${record.tasks.b || 'not recorded'}; examples checked: ${record.tasks.checkedOn || 'not recorded'}; session: ${record.tasks.sessionOn || 'not recorded'}.`);
     if (record.note) addText(details,'p',record.note,'session-note');
+    if (record.minute) addText(details,'p','Entry-level task: '+(record.minute.seconds ?? 'Unrecorded')+' seconds. Job reference match: '+(record.minute.source && record.minute.employer ? (record.minute.source===record.minute.employer ? 'yes' : 'no') : 'unknown')+'.');
     const actions=document.createElement('div'); actions.className='session-buttons';
     for (const [label,handler] of [['Edit',()=>editRecord(record.id)],['Delete',()=>{
       if (!confirm(`Delete the notes for ${record.id}?`)) return;
@@ -121,12 +151,13 @@ function render() {
 form.addEventListener('submit',event=>{
   event.preventDefault();
   try {
-    const record=validateRecord({id:$('participant-id').value.trim().toUpperCase(),sequence:$('sequence').value,device:$('device').value,
+    if (clockStart!==null) throw new Error('Stop the task timer before saving.');
+    const record=validateRecord({...readMinute(),id:$('participant-id').value.trim().toUpperCase(),sequence:$('sequence').value,device:$('device').value,
       globalgov:outcome('g'),official:outcome('o'),issue:$('issue').value,note:$('note').value.trim(),consent:$('consent').checked,
       tasks:{a:$('task-a').value.trim() || null,b:$('task-b').value.trim() || null,checkedOn:$('checked-on').value || null,sessionOn:$('session-on').value || null}});
     if (sessions.some(item=>item.id===record.id && item.id!==editingId)) throw new Error('That code already exists. Choose another code or edit the saved session.');
     const next=editingId ? sessions.map(item=>item.id===editingId ? record : item) : [...sessions,record];
-    persist(next); resetForm(); render(); message(formStatus,`${record.id} saved on this device.`);
+    persist(next); resetForm(); render(); message(formStatus,`${record.id} saved on this device. Download coded notes to back up this session.`);
   } catch(error) { message(formStatus,error.message,true); }
 });
 
@@ -160,3 +191,43 @@ window.addEventListener('storage',event=>{
 });
 
 readInitial(); render();
+
+let trialStarted=null, trialSeconds=null;
+$('try-clock').addEventListener('click',()=>{
+  if (trialStarted===null) {
+    trialStarted=performance.now();
+    trialSeconds=null;
+    $('try-clock').textContent='Stop timer';
+    $('try-status').textContent='Timer started. Open job search in a new tab.';
+    return;
+  }
+  trialSeconds=Math.max(1,Math.ceil((performance.now()-trialStarted)/1000));
+  trialStarted=null;
+  $('try-clock').textContent='Restart timer';
+  $('try-status').textContent='Elapsed time: '+trialSeconds+' seconds.';
+});
+$('try-download').addEventListener('click',()=>{
+  const status=$('try-status');
+  if (trialSeconds===null) {status.textContent='Start and stop the timer before downloading.';return;}
+  const source=$('try-source').value.trim(), employer=$('try-employer').value.trim();
+  if (![source,employer].every(value=>/^\d{0,30}$/.test(value))) {
+    status.textContent='Use only digits for job references, or leave them empty.';
+    return;
+  }
+  const result=[
+    'globalGOV entry-level search · voluntary self-report',
+    'Elapsed seconds: '+trialSeconds,
+    'globalGOV reference: '+(source || 'Unknown'),
+    'NYC Jobs reference: '+(employer || 'Unknown'),
+    'References match: '+(source && employer ? (source===employer ? 'Yes' : 'No') : 'Unknown'),
+    'Checked a requirement: '+$('try-requirement').value,
+    'Needed help: '+$('try-help').value,
+    'Stopping point: '+$('try-step').value
+  ];
+  try {
+    const url=URL.createObjectURL(new Blob([result.join('\n')+'\n'],{type:'text/plain'}));
+    const link=document.createElement('a');link.href=url;link.download='globalgov-job-search-result.txt';link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+    status.textContent='Download requested. You decide whether to share the file.';
+  } catch {status.textContent='Download failed. You can record your time and answers manually.';}
+});
