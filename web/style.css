@@ -905,3 +905,23 @@ footer p {
   max-width: 100%;
   font-size: .9rem;
 }
+
+.job-heading {background:var(--surface);border-bottom:1px solid var(--line);padding:1.75rem 0}
+.job-heading h1 {color:var(--navy);font-size:clamp(2rem,5vw,3.25rem);line-height:1.12;letter-spacing:-.04em;margin:.25rem 0}
+.job-heading p {margin:.5rem 0}
+.job-search {display:grid;grid-template-columns:1.35fr 1fr auto;align-items:end;gap:.75rem;margin-top:1rem}
+.job-search label {display:grid;gap:.25rem;font-weight:650}
+.job-search input {min-width:0;width:100%;padding:.65rem .85rem;border:1px solid #708984;border-radius:.45rem;background:white}
+.job-search button,.quick-filters button {padding:.65rem 1rem;border:1px solid var(--teal);border-radius:.45rem;font-weight:650}
+.job-search button,.quick-filters button[aria-pressed=true] {background:var(--teal);color:white}
+.quick-filters {display:flex;flex-wrap:wrap;gap:.5rem}
+.quick-filters button {background:white;color:var(--teal)}
+.workspace {padding-top:1.5rem}
+.advanced {margin:.75rem 0}
+.advanced>summary {cursor:pointer;font-weight:600}
+.jobs-layout .opportunity {padding:1rem}
+@media(max-width:650px) {
+  .job-search {grid-template-columns:1fr}
+  .job-heading {padding:1rem 0}
+  .quick-filters button {padding:.55rem .7rem}
+}

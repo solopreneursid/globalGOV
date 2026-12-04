@@ -16,22 +16,24 @@
   <nav aria-label="Main navigation"><a href="./life-guide.html">Life guides</a><a href="#main">Explore</a><a href="#my-list">My list <span id="saved-count" class="count">0</span></a><a href="#how">How it works</a></nav>
 </div></header>
 <main id="top">
-<section class="hero"><div class="shell hero-inner"><div class="hero-copy">
-  <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> Public-sector career discovery</p>
-  <h1>Find work that <em>serves.</em></h1>
-  <p class="hero-text">Explore opportunities, understand what to check, and take your next step with confidence.</p>
-  <form id="search-form" class="search-box" role="search">
-    <label class="sr-only" for="search">Search by role, agency, category or place</label>
-    <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m16 16 4.5 4.5"></path></svg>
-    <input id="search" type="search" placeholder="Role, agency, category or place" autocomplete="off">
-    <button type="submit">Explore</button>
-  </form>
-  <p class="hero-note">Free to explore. Always check details with the official source.</p>
-</div><div class="hero-art" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="orbital-core"><span>work with</span><strong>purpose.</strong></div><div class="art-badge badge-one"><span>✳</span> Find your path</div><div class="art-badge badge-two"><span>✓</span> Go to the source</div></div></div></section>
+<section class="job-heading"><div class="shell">
+  <p class="org-line">Public-sector careers</p>
+  <h1>Find a government job</h1>
+  <p>Search New York City postings or <a href="#portal-heading">browse official portals by country</a>.</p>
+  <form id="search-form" class="job-search" role="search">
+    <label>Job title or keyword<input id="search" type="search" placeholder="e.g. analyst or health" autocomplete="off"></label>
+    <label>Country, state, or city<input id="place" type="search" placeholder="e.g. New York or Brooklyn" autocomplete="off"></label>
+    <button type="submit">Search jobs</button>
+  </form></div></section>
 <section id="main" class="workspace shell" tabindex="-1">
-  <div class="section-heading"><div><p class="section-kicker">YOUR NEXT STEP</p><h2>Explore opportunities</h2><p>Clear information to help you decide where to look next.</p></div><button id="reset" class="text-button" type="button">Clear filters</button></div>
+  <div class="section-heading"><h2>Job listings</h2><button id="reset" class="text-button" type="button">Clear filters</button></div>
+  <div class="quick-filters" aria-label="Quick filters">
+    <button type="button" id="entry" aria-pressed="false">Entry level</button>
+    <button type="button" id="remote" aria-pressed="false">Remote</button>
+    <button type="button" id="closing" aria-pressed="false">Closing soon · 7 days</button>
+  </div>
   <p id="list-status" class="callout" role="status" aria-live="polite" hidden></p>
-  <details class="preference-panel"><summary>Personalize your results <span>Optional · stays on this device</span></summary>
+<details class="advanced"><summary>More filters and preferences</summary>  <details class="preference-panel"><summary>Personalize your results <span>Optional · stays on this device</span></summary>
     <p>Move matching roles nearer the top. This does not check eligibility or hide other opportunities.</p>
     <form id="preferences-form" class="preference-form">
       <label>Roles or interests <input id="interests" maxlength="200" placeholder="For example: analyst, health"></label>
@@ -41,11 +43,12 @@
     </form><p id="preference-status" class="preference-status" aria-live="polite"></p>
   </details>
   <div class="filter-bar" aria-label="Filter opportunities"><label>Location <select id="country"><option value="">All available locations</option></select></label><label>Source date <select id="deadline"><option value="">Any date</option><option value="upcoming">Today through 7 days ahead, soonest first (NYC)</option><option value="known">Recognized date provided</option><option value="unknown">No recognized date</option></select></label><label>View <select id="view"><option value="all">All opportunities</option><option value="saved">My saved opportunities</option></select></label></div>
+</details>
   <div class="results-top"><p id="result-count" aria-live="polite">Loading opportunities…</p><p id="source-summary">Checking sources…</p></div>
-  <div class="content-layout"><div><div id="results" class="results" aria-live="polite"></div><button id="more" class="secondary more" type="button" hidden>Show more opportunities</button></div>
-  <aside class="side-column"><div class="side-card"><div class="side-icon" aria-hidden="true">✳</div><h3>Make a thoughtful move</h3><p>Requirements vary. Read the original information and confirm your eligibility before applying.</p><a href="#how">See how globalGOV works</a></div><div class="side-note"><strong>Small start, honest coverage.</strong><p>Locations appear here only after a source has been checked and a collection has succeeded.</p></div></aside></div>
+  <div class="jobs-layout"><div><div id="results" class="results" aria-live="polite"></div><button id="more" class="secondary more" type="button" hidden>Show more opportunities</button></div>
+</div>
 </section>
-<section class="portal-section" aria-labelledby="portal-heading"><div class="shell"><p class="section-kicker">EXPLORE DIRECTLY</p><h2 id="portal-heading">Start with an official source.</h2><p class="portal-intro">These links take you to government websites. They are not part of our collected catalogue, and each covers only some opportunities in its country.</p><div class="portal-grid">
+<section class="portal-section" aria-labelledby="portal-heading"><div class="shell"><p class="section-kicker">EXPLORE DIRECTLY</p><h2 id="portal-heading">Browse official jobs by country</h2><p class="portal-intro">These links take you to government websites. They are not part of our collected catalogue, and each covers only some opportunities in its country.</p><div class="portal-grid">
   <article class="portal"><p>Brazil</p><h3>Federal public service</h3><span>Information about federal competitions and recruitment.</span><a href="https://www.gov.br/servidor/pt-br/acesso-a-informacao/gestao-de-pessoas/concursos-publicos-e-provimento-de-pessoal" target="_blank" rel="noopener noreferrer">Visit Portal do Servidor</a></article>
   <article class="portal"><p>France</p><h3>Public-sector opportunities</h3><span>Search listings published on Choisir le service public.</span><a href="https://choisirleservicepublic.gouv.fr/nos-offres/" target="_blank" rel="noopener noreferrer">Visit Choisir le service public</a></article>
   <article class="portal"><p>India</p><h3>UPSC examinations</h3><span>Examination notices from the Union Public Service Commission.</span><a href="https://www.upsc.gov.in/exam-notification/" target="_blank" rel="noopener noreferrer">Visit UPSC notices</a></article>
