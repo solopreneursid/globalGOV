@@ -95,6 +95,37 @@ function link(label, url) {
   if (parsed.protocol !== 'https:' || !['data.cityofnewyork.us','cityjobs.nyc.gov'].includes(parsed.hostname)) return el('span', '', label);
   const a = el('a', '', label); a.href = parsed.href; a.target = '_blank'; a.rel = 'noopener noreferrer'; return a;
 }
+// Reviewed against the NYC employer notices on 2026-12-04. The two sites use different IDs.
+const employerNotices = new Map([
+  ['768347', ['Community Assistant','2027-01-15','community-assistant-in-manhattan-jid-40188']],
+  ['774141', ['Assistant to the Chief of Staff to the First Deputy Mayor','2027-01-17','assistant-to-the-chief-of-staff-to-the-first-deputy-mayor-in-manhattan-jid-41775']],
+  ['778656', ['Intake Worker','2027-01-18','intake-worker-in-manhattan-jid-45710']],
+]);
+function employerLink(record) {
+  const notice=employerNotices.get(record.reference);
+  if (record.sourceId==='nyc-jobs' && notice && record.title.toLowerCase()===notice[0].toLowerCase() &&
+      record.deadlineDate===notice[1] && daysUntilDate(notice[1])>=0) {
+    return link('Open this vacancy on NYC Jobs','https://cityjobs.nyc.gov/job/'+notice[2]);
+  }
+  return link('Search NYC Jobs by reference',record.applyUrl);
+}
+function copyReference(reference) {
+  const group=el('span','copy-reference');
+  const button=el('button','text-button','Copy job reference');
+  button.type='button';
+  const feedback=el('span');
+  feedback.setAttribute('role','status');
+  button.addEventListener('click',async()=>{
+    try {
+      await navigator.clipboard.writeText(reference);
+      feedback.textContent=' Copied '+reference;
+    } catch {
+      feedback.textContent=' Select and copy this number: '+reference;
+    }
+  });
+  group.append(button,feedback);
+  return group;
+}
 function displayDate(date, dateOnly = false) {
   if (!date) return 'Not provided';
   const parsed = new Date(dateOnly ? `${date}T12:00:00Z` : date);
@@ -217,7 +248,7 @@ function renderDetail(parent, record, detail, unavailable, comparison) {
     if (detail.description) addSection(parent,'About the role',detail.description,detail.maybeShortened?.description);
     if (record.salaryFrom || record.salaryTo) addSection(parent,'Salary information',[record.salaryFrom,record.salaryTo].filter(Boolean).join(' – ') + (record.salaryFrequency ? ` (${record.salaryFrequency})` : ''));
     addSection(parent,'How to apply',detail.instructions || 'Search for the reference number on the official careers portal.',detail.maybeShortened?.instructions);
-    const official = el('p'); official.append(link('Open official careers portal',record.applyUrl)); parent.append(official);
+    const official = el('p'); official.append(employerLink(record)); parent.append(official);
     parent.append(el('p','callout','The source may update weekly. A listing in this dataset does not guarantee that applications are still open. Some source fields are not tracked. Confirm dates, eligibility and instructions on the official portal.'));
     const eventLabels={first_seen:'First seen in the dataset',changed:'Source details changed',not_seen:'No longer seen in the dataset',returned:'Seen again in the dataset',conflicted:'Conflicting source records withheld'};
     const fieldLabels={deadline:'date',qualifications:'qualifications',residency:'residency',application:'application guidance',role:'role or organization',location:'location',employment:'working pattern',pay:'pay',description:'description'};
@@ -295,7 +326,8 @@ function card(record, unavailable = false, now = new Date()) {
   const bottom = el('div','card-bottom');
   bottom.append(el('span','reference',`Reference ${record.reference || 'not provided'} · ${unavailable ? 'Saved on this device' : 'Official dataset'}`));
   if (!unavailable) {
-    bottom.append(link('View official source',record.evidenceUrl),link('Search NYC Jobs by reference',record.applyUrl));
+    if (/^\d{1,30}$/.test(record.reference || '')) bottom.append(copyReference(record.reference));
+    bottom.append(employerLink(record),link('View official source',record.evidenceUrl));
   }
   box.append(bottom);
   const details = el('details','details');

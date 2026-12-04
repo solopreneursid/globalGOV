@@ -62,3 +62,7 @@ Notes are stored in the current browser on the current device. Clearing browser 
 The provisional next-step threshold is at least five people completing both tasks, at least four of them correctly finding the official route and source evidence on globalGOV without help, and no unresolved serious trust or accessibility issue. The recorder's qualifying count also requires both public references and a facilitator-reported same-day check. Review unassessed issues before deciding; a zero count is not evidence that unchecked issues do not exist. The tasks differ and the sample is small, so timing comparisons do not establish that either site is generally faster.
 
 For the complete protocol, see [NYC-PILOT.md](NYC-PILOT.md).
+
+## Phone checks during the first volunteer sessions
+
+Use at least one physical Android phone with Chrome and one iPhone with Safari. Record the device family, browser, and any obstacle under the session code. Check that the pilot invitation is reachable beside the filters, the search tab opens, the participant can return to stop the timer, and the result file downloads and opens. Try a matching employer link and the copy-reference fallback. Record the actual outcome even when the participant needs help. Use the live preview only after the deployment checks pass.
