@@ -27,7 +27,7 @@ const catalogue = JSON.parse(catalogueBytes.toString('utf8'));
 if (catalogue.schemaVersion !== 2 || !Array.isArray(catalogue.sources) || !catalogue.sources.length || !Array.isArray(catalogue.opportunities) || !catalogue.opportunities.length || catalogue.opportunities.length > 15000) throw new Error('Preview requires a complete, nonempty catalogue.');
 if (catalogue.sources.some(source => source.id !== 'nyc-jobs' || !Number.isFinite(Date.parse(source.sourceVersion)) || !Number.isFinite(Date.parse(source.observedAt)))) throw new Error('Preview contains an unverified source or source date.');
 if (!index.includes('<body>') || !index.includes('</body>')) throw new Error('Unexpected HTML layout.');
-const banner = '<div class="preview-banner" role="status"><strong>Early hosted version.</strong> NYC data is a snapshot and does not update automatically. Confirm each opportunity with its official source.</div>';
+const banner = '<div class="preview-banner" role="status"><strong>Early hosted version.</strong> NYC listings reflect the last successful source check. Confirm each opportunity with its official source.</div>';
 const bannerStyle = '\n.preview-banner{background:#164b3f;color:#fff;padding:12px 20px;text-align:center;font:600 14px/1.5 system-ui,sans-serif}.preview-banner strong{color:#d5ffe9}\n';
 const bodies = new Map([
   ['/index.html',Buffer.from(index.replace('<body>',`<body>\n${banner}`))],

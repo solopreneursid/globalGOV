@@ -30,6 +30,10 @@ On 2 December 2026, the archived preview data contained both references. The NYC
 
 These roles have different specialties. The facilitator must judge whether the search tasks are comparably difficult and replace them if needed; neither their similarity nor current availability is established. Do not give participants the reference numbers unless the scenario requires it.
 
+## One-minute entry-level task
+
+After the comparison tasks, start a separate timer on the globalGOV homepage. Ask “Find an entry-level city job that interests you, check one published requirement, and show me where you would apply.” Stop when the participant opens the matching employer listing. Opening the NYC Jobs homepage alone does not complete the task. Record elapsed seconds, whether help was needed, and whether the reference matched in the coded session notes. Keep this result separate from the two comparison tasks.
+
 ## Run each session
 
 1. Say: “We're testing the websites, not you. Please think aloud if comfortable. You can stop at any time.” Ask permission to take coded notes.
