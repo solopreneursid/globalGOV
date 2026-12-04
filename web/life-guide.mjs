@@ -51,10 +51,18 @@ function option(value, label) {
   const node = document.createElement('option'); node.value = value; node.textContent = label; return node;
 }
 function initCountries() {
-  for (const country of [...COUNTRIES].sort((a, b) => a.name.localeCompare(b.name))) countrySelect.append(option(country.id, country.name));
+  for (const country of [...COUNTRIES].sort((a,b) => a.name.localeCompare(b.name))) {
+    countrySelect.append(option(country.id, country.name));
+    const button = el('button', country.name);
+    button.type = 'button';
+    button.addEventListener('click', () => {
+      countrySelect.value = country.id;
+      selectCountry();
+      $('plan-title').focus();
+    });
+    $('country-buttons').append(button);
+  }
   countrySelect.value = state.country;
-  $('country-count').replaceChildren(document.createTextNode(String(COUNTRIES.length) + ' '), el('span', 'countries'));
-  $('coverage-list').textContent = [...COUNTRIES].sort((a,b) => a.name.localeCompare(b.name)).map(country => country.name).join(' · ');
 }
 function renderRegions() {
   const country = findCountry(state.country);
@@ -116,6 +124,10 @@ function updateProgress() {
 function renderPlan() {
   const plan = makePlan(state.country, state.region, state.topics);
   results.replaceChildren();
+  $('picker').hidden = Boolean(plan.country);
+  $('selected-guide').hidden = !plan.country;
+  $('clear-guide').hidden = !plan.country;
+  $('regional-filter').hidden = !plan.country?.regions.length;
   if (!plan.country) {
     $('plan-title').textContent = 'Your guide will appear here.';
     summary.textContent = 'Choose a country to see a short list of official services and information.';
@@ -134,8 +146,8 @@ function renderPlan() {
   if (state.country === 'gb' && !plan.region) notes.push('UK services can differ by nation, so select one of the listed nations to see the applicable links.');
   if (state.country === 'us') notes.push('For unemployment insurance, the relevant state is often where you worked. Check with the agency if you worked in another state.');
   scope.hidden = !notes.length; scope.textContent = notes.join(' ');
-  appendGroup('National starting points', plan.national, false);
   if (plan.region) appendGroup(`${plan.region.name} starting points`, plan.regional, true);
+  appendGroup('National starting points', plan.national, false);
   if (!count) {
     const empty = el('div', '', 'empty-state');
     empty.append(el('h4', 'More guidance is still needed'), el('p', 'Try another topic or choose a supported region. We do not infer services we have not reviewed.')); results.append(empty);
@@ -147,7 +159,12 @@ function renderTopics() {
 }
 load(); initCountries(); renderRegions(); renderTopics(); renderPlan();
 form.addEventListener('submit', event => event.preventDefault());
-countrySelect.addEventListener('change', () => { state.country = countrySelect.value; state.region = ''; renderRegions(); save(); renderPlan(); });
+function selectCountry() {
+  state.country = countrySelect.value;
+  state.region = '';
+  renderRegions(); save(); renderPlan();
+}
+countrySelect.addEventListener('change', selectCountry);
 regionSelect.addEventListener('change', () => { state.region = regionSelect.value; save(); renderPlan(); });
 form.addEventListener('change', event => {
   if (event.target.name !== 'topic' || !Object.hasOwn(TOPICS, event.target.value)) return;

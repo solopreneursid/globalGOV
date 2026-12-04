@@ -10,9 +10,10 @@ async function setup(t, initial=null) {
   class Node {
     constructor(name) {this.name=name;this.value='';this.textContent='';this.children=[];this.dataset={};this.classList={toggle(){}};this.hidden=false;this.disabled=false;this.checked=false;}
     get firstChild(){return this.children[0] ?? null;}
-    addEventListener(type,fn){handlers.set(`${this.name}:${type}`,fn);}
+    addEventListener(type,fn){handlers.set(`${this.name}:${type}`,fn);this[type]=fn;}
     append(...items){this.children.push(...items);}
     replaceChildren(...items){this.children=[...items];}
+    focus(){this.focused=true;}
     setAttribute(){}
     matches(selector){return selector==='input[data-step-id]' && this.name==='input' && typeof this.dataset.stepId==='string';}
     querySelectorAll(selector){
@@ -75,4 +76,21 @@ test('inaccessible official pages remain visibly identified in the guide',async 
   assert.deepEqual(warnings(),['Page access not verified']);
   nodes.get('country').value='mx';handlers.get('country:change')();
   assert.deepEqual(warnings(),[]);
+});
+
+test('one country button shows services and a saved visit opens them directly', async t=>{
+  const ui=await setup(t);
+  const buttons=ui.nodes.get('country-buttons').children;
+  assert.equal(buttons.length,15);
+  buttons.find(button=>button.textContent==='India').click();
+  assert.equal(ui.nodes.get('plan-title').textContent,'India');
+  assert.equal(ui.nodes.get('selected-guide').hidden,false);
+  assert.ok(ui.nodes.get('plan-results').children.length);
+  assert.ok(ui.nodes.get('plan-title').focused);
+});
+test('returning visitors see their saved regional results immediately', async t=>{
+  const ui=await setup(t,encodeState({version:2,country:'ca',region:'on',topics:[],checked:[]}));
+  assert.equal(ui.nodes.get('picker').hidden,true);
+  assert.equal(ui.nodes.get('plan-title').textContent,'Ontario, Canada');
+  assert.equal(ui.nodes.get('plan-results').children[0].children[0].children[0].textContent,'Ontario starting points');
 });
