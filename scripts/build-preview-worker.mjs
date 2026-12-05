@@ -30,7 +30,9 @@ if (!index.includes('<body>') || !index.includes('</body>')) throw new Error('Un
 const banner = '<div class="preview-banner" role="status"><strong>Early hosted version.</strong> NYC listings reflect the last successful source check. Confirm each opportunity with its official source.</div>';
 const bannerStyle = '\n.preview-banner{background:#164b3f;color:#fff;padding:12px 20px;text-align:center;font:600 14px/1.5 system-ui,sans-serif}.preview-banner strong{color:#d5ffe9}\n';
 const bodies = new Map([
-  ['/index.html',Buffer.from(index.replace('<body>',`<body>\n${banner}`))],
+  ['/index.html',Buffer.from(index)],
+  ['/country-jobs.mjs',readFile('country-jobs.mjs')],
+  ['/nyc.html',Buffer.from(readFile('nyc.html').toString('utf8').replace('<body>',`<body>\n${banner}`))],
   ['/style.css',Buffer.from(css+bannerStyle)],
   ['/catalogue.json',catalogueBytes],
   ['/app.mjs',readFile('app.mjs')],
