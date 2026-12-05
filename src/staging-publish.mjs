@@ -10,7 +10,8 @@ const PREVIEW = 'rebuild-career-intelligence';
 const ORIGIN = 'https://rebuild-career-intelligence-hqventures-govexam-parity-preview.solopreneursid-proy.workers.dev';
 const FILES = ['index.mjs', 'preview-worker.mjs', 'preview-assets.mjs'];
 const GUIDE_ASSETS = ['/life-guide.html','/life-guide.css','/life-guide.mjs','/life-data.mjs','/life-state.mjs'];
-const ROOT_ASSETS = ['/index.html','/style.css','/app.mjs','/dates.mjs','/intelligence.mjs','/backup.mjs','/pilot.html','/pilot.css','/pilot-app.mjs','/pilot-data.mjs','/catalogue.json',...GUIDE_ASSETS];
+const BOARD_ASSETS = ['/country-jobs.mjs','/nyc.html'];
+const ROOT_ASSETS = ['/index.html','/style.css','/app.mjs','/dates.mjs','/intelligence.mjs','/backup.mjs','/pilot.html','/pilot.css','/pilot-app.mjs','/pilot-data.mjs','/catalogue.json',...GUIDE_ASSETS,...BOARD_ASSETS];
 const LEGACY_PROBE_ASSETS = ['/index.html','/app.mjs','/catalogue.json','/pilot.html','/pilot-app.mjs','/pilot-data.mjs'];
 const MAX_MODULE_BYTES = 16 * 1024 * 1024;
 const MAX_COMPRESSED_BYTES = 2800 * 1024;
@@ -77,7 +78,7 @@ function validModules(modules) {
 function probePaths(assets, catalogue) {
   const guideCount = GUIDE_ASSETS.filter(path => Object.hasOwn(assets, path)).length;
   if (guideCount !== 0 && guideCount !== GUIDE_ASSETS.length) throw new Error('Existing guide assets are incomplete.');
-  return [...LEGACY_PROBE_ASSETS, ...(guideCount ? GUIDE_ASSETS : []), `/${catalogue.opportunities[0].detailPath}`];
+  return [...LEGACY_PROBE_ASSETS, ...BOARD_ASSETS.filter(path => Object.hasOwn(assets,path)), ...(guideCount ? GUIDE_ASSETS : []), `/${catalogue.opportunities[0].detailPath}`];
 }
 
 export async function publishPreview({ packageDir, checkpointDir, accountId, token, commitSha, fetcher=fetch, wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)) } = {}) {

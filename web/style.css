@@ -925,3 +925,15 @@ footer p {
   .job-heading {padding:1rem 0}
   .quick-filters button {padding:.55rem .7rem}
 }
+
+.country-board {max-width: 48rem; margin: auto; padding: 2rem clamp(1rem, 4vw, 3rem); color: #142f2e;}
+.country-board header {margin-bottom: 2rem; border-bottom: 1px solid #b6c7c3; padding-bottom: 1rem;}
+.country-board .wordmark {color: #175c50; font-size: 1.25rem;}
+.country-board h1 {font-size: clamp(2rem, 6vw, 3rem); margin: 2rem 0 .5rem; letter-spacing: -.035em;}
+.country-board label {font-weight: 650; margin-right: .75rem;}
+.country-board select {width: auto; max-width: 100%; min-height: 44px; padding: .5rem;}
+.country-board ul {list-style: none; padding: 0;}
+.country-board li {padding: 1.15rem 0; border-top: 1px solid #c9d5d2;}
+.country-board li a {color: #07594e; font-size: 1.18rem; font-weight: 700; text-decoration: underline;}
+.country-board li p {margin: .3rem 0;}
+.country-board footer {padding: 1rem 0; color: #465d58;}
