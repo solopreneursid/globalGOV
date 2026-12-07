@@ -7,7 +7,7 @@ const account=process.env.CLOUDFLARE_ACCOUNT_ID;
 const token=process.env.CLOUDFLARE_API_TOKEN;
 const name=process.env.GOVRADAR_WORKER_NAME||STAGING_WORKER;
 const EXPECTED_ACCOUNT="69234e51e08d8013980a7ff869746609";
-const MODULES=["worker.js","full-ui.mjs","full-css.mjs","enhance.mjs","community-api.mjs",
+const MODULES=["country-board.mjs","worker.js","full-ui.mjs","full-css.mjs","enhance.mjs","community-api.mjs",
  "authority-registry.mjs","autonomous-engine.mjs","autonomous-runtime-core.mjs","autonomous-acquisition.mjs","recruitment-link-parser.mjs","source-monitor.mjs","source-connectors.mjs","source-policy.mjs","official-feed.mjs","nyc-feed.mjs","source-rights.mjs","official-ui.mjs","release-preview-ui.mjs","regional-sources.mjs",
  "regional-ui.mjs","manitoba-feed.mjs","india-employment-news.mjs",
  "collector-bridge.mjs","notice-lifecycle.mjs","moderation-api.mjs",
