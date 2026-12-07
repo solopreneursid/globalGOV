@@ -1,3 +1,4 @@
+import {boardOperations} from './board-operations.mjs';
 import { createServer } from "node:http";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -101,6 +102,10 @@ export function createNodeServer({
       const url = new URL(incoming.url, origin);
       pathname = url.pathname;
 
+      if (pathname === "/internal/board-status") {
+        if (method !== "GET") return sendJson(outgoing,405,{error:"method_not_allowed"});
+        return sendJson(outgoing,200,await boardOperations(db,runtimeEnv));
+      }
       if (pathname === "/internal/ready") {
         if (method !== "GET" && method !== "HEAD") {
           sendJson(outgoing, 405, { error: "method_not_allowed" });

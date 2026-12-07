@@ -30,3 +30,17 @@ test('preview rejects writes and unrelated paths',async()=>{
   assert.equal((await preview.fetch(new Request('https://board.test/',{method:'POST'}),{})).status,405);
   assert.equal((await preview.fetch(new Request('https://board.test/api'),{})).status,404);
 });
+
+import {toursRows} from './board-regional-collect.mjs';
+import {selectRegional} from './board-regional.mjs';
+test('municipal feed requires a complete snapshot and excludes internal posts',()=>{
+  const now=Date.parse('2026-12-01');
+  const record={id:10,title:'Agent municipal',status:'open',intranet:'Non',organisation_name:'Ville de Tours',country:'FR',scheduled_end_date:'2026-12-15',apply_web_url:'https://jobaffinity.fr/apply/abcd/job?src=city'};
+  assert.throws(()=>toursRows({total_count:2,results:[record]},now),/incomplete/);
+  const rows=toursRows({total_count:2,results:[record,{...record,intranet:'Oui',id:20}]},now);
+  assert.equal(rows.length,1);
+  const packet={fr:{checkedAt:now,rows}};
+  assert.equal(selectRegional(packet,{country:'France',region:'Centre-Val de Loire',q:'agent'},now).notices.length,1);
+  assert.equal(selectRegional(packet,{},now+36*3600000).notices.length,0);
+  assert.equal(selectRegional({fr:{checkedAt:now,rows:[{...rows[0],sourceUrl:'https://unrelated.invalid'}]}},{},now).notices.length,0);
+});

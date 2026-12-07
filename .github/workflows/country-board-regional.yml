@@ -1,0 +1,45 @@
+name: Refresh verified regional preview listings
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '26 1,13 * * *'
+concurrency:
+  group: country-board-regional-snapshot
+  cancel-in-progress: false
+jobs:
+  collect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: data/board-preview
+          path: snapshot
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node apps/govexam-radar/board-regional-collect.mjs snapshot/board.json
+      - name: Publish accepted source generations
+        working-directory: snapshot
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add board.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Refresh verified regional preview observations"
+            git push origin HEAD:data/board-preview
+          fi
+      - name: Check required regional feeds
+        run: |
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          const snapshot=JSON.parse(readFileSync('snapshot/board.json','utf8'));
+          for(const key of ['de','fr']){
+            if(snapshot[key].status!=='ok') throw Error(key+' refresh failed: '+snapshot[key].reason);
+          }
+          JS
