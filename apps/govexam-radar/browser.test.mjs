@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {chromium} from 'playwright';
 import worker from './worker.js';
+import {countryBoard} from './country-board.mjs';
 
 // Synthetic notices are used only by this local browser-test server. The
 // real source and release boundaries are tested separately with SQLite.
@@ -16,7 +17,16 @@ test.before(async()=>{
  server=createServer(async(req,res)=>{
   try{
    const url=new URL(req.url,`http://127.0.0.1:${server.address().port}`);let response;
-   if(url.pathname==='/api/notices'){
+   if (url.pathname === '/jobs') {
+     const read = async (_db, filters) => {
+       const country = filters.get('country');
+       const notices = rows.filter(row => !country || country === row.country);
+       return Response.json({notices, total: notices.length, sources: [{
+         id: rows[0].sourceId, country: 'United Kingdom', commercialReuseApprovedForCurrentFields: true
+       }]});
+     };
+     response = await countryBoard(new Request(url), null, null, read);
+   } else if(url.pathname==='/api/notices'){
     const q=(url.searchParams.get('q')||'').toLowerCase(),country=url.searchParams.get('country')||'',stream=url.searchParams.get('stream')||'',region=url.searchParams.get('jurisdiction')||'';
     if(q==='teacher')await new Promise(resolve=>setTimeout(resolve,750));
     const notices=rows.filter(x=>(!q||JSON.stringify(x).toLowerCase().includes(q))&&(!country||x.country===country)&&(!stream||x.stream===stream)&&(!region||x.jurisdictionCode===region));
@@ -299,4 +309,21 @@ test('USAJOBS archive paginates without skipped records and renders archived tex
    assert.deepEqual(errors,[]);
   }finally{await page.close();}
  }
+});
+
+test('selecting a country refreshes the vacancy list without a second click', async () => {
+  const page = await browser.newPage();
+  try {
+    await page.goto(origin + '/jobs?country=United+Kingdom&region=London');
+    assert.ok(await page.locator('article').count());
+    await page.getByLabel('Country', {exact: true}).selectOption('India');
+    await page.waitForURL(url => url.searchParams.get('country') === 'India');
+    assert.equal(await page.locator('h1').innerText(), 'Government jobs in India');
+    assert.equal(await page.locator('article').count(), 0);
+    assert.equal(await page.locator('[name="region"]').inputValue(), '');
+    await page.goBack();
+    assert.equal(await page.getByLabel('Country', {exact: true}).inputValue(), 'United Kingdom');
+  } finally {
+    await page.close();
+  }
 });
