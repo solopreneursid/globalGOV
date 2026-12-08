@@ -44,3 +44,15 @@ test('municipal feed requires a complete snapshot and excludes internal posts',(
   assert.equal(selectRegional(packet,{},now+36*3600000).notices.length,0);
   assert.equal(selectRegional({fr:{checkedAt:now,rows:[{...rows[0],sourceUrl:'https://unrelated.invalid'}]}},{},now).notices.length,0);
 });
+
+test('Tours accepts both official application paths and removes campaign parameters', () => {
+  const now = Date.parse('2026-12-01');
+  for (const path of ['/apply/abcd', '/apply/abcd/job/']) {
+    const record = {id: 1, title: 'Agent', status: 'open', intranet: 'Non',
+      organisation_name: 'Ville de Tours', country: 'FR', scheduled_end_date: '2026-12-15',
+      apply_web_url: 'https://jobaffinity.fr' + path + '?src=city'};
+    const rows = toursRows({total_count: 1, results: [record]}, now);
+    const {notices} = selectRegional({fr: {checkedAt: now, rows}}, {}, now);
+    assert.equal(notices[0].sourceUrl, 'https://jobaffinity.fr' + path);
+  }
+});

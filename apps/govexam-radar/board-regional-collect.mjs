@@ -26,7 +26,7 @@ export function toursRows(data,now) {
     const hideAt=utc-7200000;
     if(hideAt<=now) continue;
     const link=new URL(r.apply_web_url);
-    if(link.origin!=='https://jobaffinity.fr'||link.username||link.password||!/^\/apply\/[a-z0-9]+\/job\/?$/.test(link.pathname)) throw Error('unrecognized_employer_destination');
+    if(link.origin!=='https://jobaffinity.fr'||link.username||link.password||!/^\/apply\/[a-z0-9]+(?:\/job)?\/?$/.test(link.pathname)) throw Error('unrecognized_employer_destination');
     if(!/^\d{1,15}$/.test(String(r.id))||ids.has(String(r.id))||typeof r.title!=='string'||!r.title.trim()||r.title.length>250) throw Error('invalid_tours_record');
     ids.add(String(r.id));
     rows.push({id:String(r.id),title:r.title,employer:'Ville de Tours',region:'Centre-Val de Loire',location:r.town||'Tours',sourceUrl:link.origin+link.pathname,closingAt:new Date(hideAt).toISOString(),closingDate:day});
@@ -55,7 +55,7 @@ export async function refreshRegional(previous={},now=Date.now()) {
   await Promise.all(Object.entries(sources).map(async([key,collect])=>{
     try{
       const rows=await collect();
-      if(!rows.length && previous[key]?.rows?.length) throw Error('empty_candidate');
+      // A complete municipal snapshot can legitimately withdraw its last vacancy.
       packets[key]={checkedAt:now,attemptedAt:now,status:'ok',rows};
     } catch(error) {
       const old=previous[key];
