@@ -209,7 +209,7 @@ export async function ingestDfE(db,fetcher=fetch,clock=Date.now(),meta={}){
 }
 // Multi-source public notice query: government public employment and publicly funded education
 // remain distinguishable in both metadata and each individual record.
-export async function serveOfficialNotices(db,params,scope="research",publication=null){
+export async function serveOfficialNotices(db,params,scope="research",publication=null,{latestUkPage=false}={}){
  if(!db)return json({error:"not_configured",notices:[]},503);
  // Scope is a server-side Worker argument, never a public request parameter.
  if(!["research","uk_only_release_preview","approved_staging"].includes(scope))
@@ -260,8 +260,16 @@ export async function serveOfficialNotices(db,params,scope="research",publicatio
    where.push("(source_id!=? OR (last_seen_at=? AND NOT EXISTS (SELECT 1 FROM source_ingest_runs g WHERE g.source_id=? AND g.started_at>=? AND (g.started_at>? OR g.state!='ok'))))");
    bind.push(source.id,gate.snapshotAt,source.id,gate.snapshotAt,gate.snapshotAt);
   }
+  // The country board presents the last fully accepted UK page. An interrupted
+  // batch has a different observation timestamp and cannot enter this view.
+  if(latestUkPage){
+   where.push("(source_id!=? OR (last_seen_at>=? AND last_seen_at=(SELECT last_success_at FROM source_feed_cursors WHERE source_id=?) AND EXISTS (SELECT 1 FROM source_ingest_runs a WHERE a.source_id=? AND a.state='ok' AND a.started_at<=official_job_notices.last_seen_at AND a.finished_at>=official_job_notices.last_seen_at)))");
+   bind.push(DFE_SOURCE.id,Date.now()-36*3600000,DFE_SOURCE.id,DFE_SOURCE.id);
+  }
   if(sourceId){where.push("source_id=?");bind.push(sourceId);}
   if(country){where.push("country=?");bind.push(country);}
+  const region=plain(params.get("region"),90);
+  if(region){where.push("LOWER(region)=LOWER(?)");bind.push(region);}
   if(level){where.push("government_tier=?");bind.push(level);}
   if(jurisdiction){where.push("jurisdiction_code=?");bind.push(jurisdiction);}
   if(stream){where.push("stream=?");bind.push(stream);}

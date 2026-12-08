@@ -1,0 +1,74 @@
+import {readFile, writeFile} from 'node:fs/promises';
+import {pathToFileURL} from 'node:url';
+import {buildNrwPreview} from './nrw-preview.mjs';
+import {buildIcmrPreview} from './icmr-preview.mjs';
+import {fetchOfficialSource} from './source-connectors.mjs';
+
+const toursResource='6883453b-855e-4d77-b6ac-e2f5add7a630';
+async function toursJson(url) {
+  const target=new URL(url);
+  const source={id:'fr-tours',url};
+  const policy={sourceId:source.id,host:target.host,automatedCollectionEnabled:true,automationStatus:'municipal_open_data',allowedPaths:[target.pathname],allowedContentTypes:['application/json']};
+  const result=await fetchOfficialSource({source,policyOverride:policy,maxBytes:1500000});
+  return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(result.bytes));
+}
+export function toursRows(data,now) {
+  if(!Array.isArray(data.results)||!Number.isInteger(data.total_count)||data.total_count!==data.results.length||data.total_count>100) throw Error('incomplete_tours_dataset');
+  const rows=[];
+  const ids=new Set();
+  for(const r of data.results) {
+    if(r.status!=='open'||r.intranet!=='Non'||r.organisation_name!=='Ville de Tours'||r.country!=='FR') continue;
+    const day=r.scheduled_end_date;
+    if(!/^20\d\d-\d\d-\d\d$/.test(day)) continue;
+    const utc=Date.parse(day+'T00:00:00Z');
+    if(!Number.isFinite(utc)||new Date(utc).toISOString().slice(0,10)!==day) continue;
+    // Midnight at UTC+2 is a conservative cutoff in France in both summer and winter.
+    const hideAt=utc-7200000;
+    if(hideAt<=now) continue;
+    const link=new URL(r.apply_web_url);
+    if(link.origin!=='https://jobaffinity.fr'||link.username||link.password||!/^\/apply\/[a-z0-9]+(?:\/job)?\/?$/.test(link.pathname)) throw Error('unrecognized_employer_destination');
+    if(!/^\d{1,15}$/.test(String(r.id))||ids.has(String(r.id))||typeof r.title!=='string'||!r.title.trim()||r.title.length>250) throw Error('invalid_tours_record');
+    ids.add(String(r.id));
+    rows.push({id:String(r.id),title:r.title,employer:'Ville de Tours',region:'Centre-Val de Loire',location:r.town||'Tours',sourceUrl:link.origin+link.pathname,closingAt:new Date(hideAt).toISOString(),closingDate:day});
+  }
+  return rows;
+}
+async function tours(now) {
+  const metadata=await toursJson('https://www.data.gouv.fr/api/1/datasets/offres-demploi-tours/');
+  const resource=metadata.resources?.find(r=>r.id===toursResource);
+  const updated=Date.parse(resource?.last_modified);
+  if(metadata.organization?.name!=='Ville de Tours'||metadata.license!=='lov2'||!Number.isFinite(updated)||updated>now||now-updated>14*86400000) throw Error('tours_metadata_unconfirmed');
+  const table=await toursJson('https://tabular-api.data.gouv.fr/api/resources/'+toursResource+'/data/?page_size=100');
+  if(table.links?.next||table.meta?.page!==1||!Array.isArray(table.data))throw Error('incomplete_tours_dataset');
+  return toursRows({total_count:table.meta.total,results:table.data.map(r=>({
+    id:r.id,title:r.Titre,town:r.Commune,status:r.Status,intranet:r.intranet===false?'Non':'Unknown',country:r.Pays,
+    organisation_name:r["Nom de l'organisation"],scheduled_end_date:r['Date de fin'],apply_web_url:r['url pour postuler']
+  }))},now);
+}
+function mapped(result) {
+  if(!result.sourceHealthy||!result.rows.length||result.usage.detailVerified!==result.rows.length) throw Error('no_verified_details');
+  return result.rows.map(r=>({id:r.source_ref,title:r.title,employer:r.employer,region:r.source_id==='de-nrw-public-jobs'?'North Rhine-Westphalia':r.region,location:r.region,sourceUrl:r.source_page,closingAt:r.closing_at,closingDate:r.closing_date}));
+}
+export async function refreshRegional(previous={},now=Date.now()) {
+  const sources={fr:()=>tours(now),de:async()=>mapped(await buildNrwPreview({now,maxPages:1,maxDetails:2})),in:async()=>mapped(await buildIcmrPreview({now,maxDetails:3}))};
+  const packets={};
+  await Promise.all(Object.entries(sources).map(async([key,collect])=>{
+    try{
+      const rows=await collect();
+      // A complete municipal snapshot can legitimately withdraw its last vacancy.
+      packets[key]={checkedAt:now,attemptedAt:now,status:'ok',rows};
+    } catch(error) {
+      const old=previous[key];
+      packets[key]={checkedAt:old?.checkedAt??0,rows:old?.rows??[],attemptedAt:now,status:'unavailable',reason:String(error.message).replace(/[^a-zA-Z0-9_]/g,'_').slice(0,80)};
+    }
+  }));
+  return packets;
+}
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+  const path=process.argv[2];
+  let previous={};
+  try{previous=JSON.parse(await readFile(path,'utf8'));}catch(e){if(e.code!=='ENOENT')throw e;}
+  const data=await refreshRegional(previous);
+  await writeFile(path,JSON.stringify(data)+'\n');
+  console.log(Object.fromEntries(Object.entries(data).map(([key,p])=>[key,{status:p.status,count:p.rows.length,reason:p.reason}])));
+}

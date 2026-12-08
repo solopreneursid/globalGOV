@@ -1,3 +1,5 @@
+import {loadRegional} from './board-regional.mjs';
+import {countryBoard} from './country-board.mjs';
 import {runAutonomousSlot} from "./autonomous-runtime-core.mjs";
 // HQventures globalGOV — zero-dependency Cloudflare Worker, portable Fetch API.
 import { FULL_HTML, FULL_APP_JS } from "./full-ui.mjs";
@@ -197,6 +199,7 @@ export default {
     }
     if(path==="/moderation.js")return respond(MODERATION_JS,200,"text/javascript; charset=utf-8",{"Cache-Control":"private, no-store"});
     if(path==="/portable-bookmarks.js")return respond(PORTABLE_JS,200,"text/javascript; charset=utf-8",{"Cache-Control":"public, max-age=120"});
+    if(path==="/jobs" || (env?.GLOBALGOV_COUNTRY_HOMEPAGE==="true" && ["/","/index.html"].includes(path))) return countryBoard(request,env?.DB,await portablePublicationContext(env),undefined,loadRegional);
     if (path === "/" || path === "/index.html") {
       const CLASSIC_CSP = "default-src 'none'; script-src 'self'; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; base-uri 'self'; frame-ancestors 'none'";
       return respond(FULL_HTML.replace("</main>","</main>"+PUBLIC_FOOTER).replace("</body>",'<script defer src="/reviewed.js"></script></body>'), 200, "text/html; charset=utf-8", { "Content-Security-Policy": CLASSIC_CSP, "Cache-Control": "public, max-age=120", "X-Robots-Tag":"noindex, nofollow" });
