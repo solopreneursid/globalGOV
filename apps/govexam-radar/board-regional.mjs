@@ -5,7 +5,7 @@ export const regionalSources={
   in:{country:'India',name:'Indian Council of Medical Research',jurisdiction:'Participating ICMR institutes',label:'Official advertisement (PDF)',attribution:'Indian Council of Medical Research · original recruitment notices',credit:'https://www.icmr.gov.in/employment-opportunities',host:'www.icmr.gov.in',path:/^\/icmrobject\/uploads\/Recruitment\/[a-z0-9_.-]+\.pdf$/i}
 };
 export async function loadRegional() {
-  const response=await fetch(snapshotUrl,{headers:{Accept:'application/vnd.github.raw+json','User-Agent':'globalGOV-job-board'},redirect:'error',signal:AbortSignal.timeout(6000),cf:{cacheTtlByStatus:{'200-299':300,'400-599':0},cacheEverything:true}});
+  const response=await fetch(snapshotUrl,{headers:{Accept:'application/vnd.github.raw+json','User-Agent':'globalGOV-job-board'},redirect:'manual',signal:AbortSignal.timeout(6000),cf:{cacheTtlByStatus:{'200-299':300,'400-599':0},cacheEverything:true}});
   if(!response.ok) throw Error('regional_snapshot_unavailable');
   const body=await response.text();
   if(body.length>150000) throw Error('regional_snapshot_oversize');
