@@ -2,7 +2,9 @@ import {readFile, writeFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
 import {buildNrwPreview} from './nrw-preview.mjs';
 import {buildIcmrPreview} from './icmr-preview.mjs';
-import {fetchOfficialSource} from './source-connectors.mjs';
+import {governmentCareers,edmontonCareers} from './board-government-careers.mjs';
+import {fetchNycSnapshot,NYC_SOURCE} from './nyc-feed.mjs';
+import {sourceAutomationPolicy,fetchOfficialSource} from './source-connectors.mjs';
 
 const toursResource='6883453b-855e-4d77-b6ac-e2f5add7a630';
 async function toursJson(url) {
@@ -56,7 +58,17 @@ function mapped(result) {
   return result.rows.map(r=>({id:r.source_ref,title:r.title,employer:r.employer,region:r.source_id==='de-nrw-public-jobs'?'North Rhine-Westphalia':r.region,location:r.region,sourceUrl:r.source_page,closingAt:r.closing_at,closingDate:r.closing_date}));
 }
 export async function refreshRegional(previous={},now=Date.now()) {
-  const sources={fr:()=>tours(now),de:async()=>mapped(await buildNrwPreview({now,maxPages:1,maxDetails:5})),in:async()=>mapped(await buildIcmrPreview({now,maxDetails:3}))};
+  const sources={
+    ca:()=>edmontonCareers(now),
+    au:()=>governmentCareers('au',now),
+    nz:()=>governmentCareers('nz',now),
+    us:async()=>{
+      const policy=sourceAutomationPolicy(NYC_SOURCE);
+      if (!policy?.commercialReuseApproved) throw Error('nyc_policy_unconfirmed');
+      const result=await fetchNycSnapshot({policy,now});
+      return result.rows.slice(0,20).map(r=>({id:r.sourceRef,title:r.title,employer:r.employer,region:'New York City',location:'New York City',sourceUrl:r.sourcePage,closingAt:r.closingAt,closingDate:r.closingDate}));
+    },
+    fr:()=>tours(now),de:async()=>mapped(await buildNrwPreview({now,maxPages:1,maxDetails:5})),in:async()=>mapped(await buildIcmrPreview({now,maxDetails:3}))};
   const packets={};
   await Promise.all(Object.entries(sources).map(async([key,collect])=>{
     try{
