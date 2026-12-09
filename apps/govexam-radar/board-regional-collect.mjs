@@ -46,11 +46,17 @@ async function tours(now) {
   }))},now);
 }
 function mapped(result) {
-  if(!result.sourceHealthy||!result.rows.length||result.usage.detailVerified!==result.rows.length) throw Error('no_verified_details');
+  if (!result.rows.length) {
+    const usage = result.usage;
+    if (usage.observed === 0) throw Error('no_open_candidates_observed');
+    if (usage.eligible === 0) throw Error('no_eligible_advertisements');
+    throw Error(usage.errors?.[0] || 'no_verified_details');
+  }
+  if (!result.sourceHealthy || result.usage.detailVerified !== result.rows.length) throw Error('no_verified_details');
   return result.rows.map(r=>({id:r.source_ref,title:r.title,employer:r.employer,region:r.source_id==='de-nrw-public-jobs'?'North Rhine-Westphalia':r.region,location:r.region,sourceUrl:r.source_page,closingAt:r.closing_at,closingDate:r.closing_date}));
 }
 export async function refreshRegional(previous={},now=Date.now()) {
-  const sources={fr:()=>tours(now),de:async()=>mapped(await buildNrwPreview({now,maxPages:1,maxDetails:2})),in:async()=>mapped(await buildIcmrPreview({now,maxDetails:3}))};
+  const sources={fr:()=>tours(now),de:async()=>mapped(await buildNrwPreview({now,maxPages:1,maxDetails:5})),in:async()=>mapped(await buildIcmrPreview({now,maxDetails:3}))};
   const packets={};
   await Promise.all(Object.entries(sources).map(async([key,collect])=>{
     try{
