@@ -42,7 +42,7 @@ export async function countryBoard(request, db, publication, read = serveOfficia
   }
   const filters = new URLSearchParams({country,region,q,page:String(page),limit:String(pageSize)});
   const [response, packets] = await Promise.all([
-    read(db,filters,'approved_staging',publication,{latestUkPage:true}),
+    read(db,filters,'approved_staging',publication,{latestUkPage:true}).catch(()=>new Response(null,{status:503})),
     regional ? regional().catch(()=>null) : Promise.resolve(null)
   ]);
   const data = response.ok ? await response.json() : {notices:[],sources:[],total:0};
@@ -51,7 +51,7 @@ export async function countryBoard(request, db, publication, read = serveOfficia
   const approved = new Set(sources.map(s => s.id));
   const additional = selectRegional(packets,{country,region,q},now);
   // Regional selections appear ahead of the independently paged DB list on page one.
-  const rows = [...(page===1?additional.notices:[]), ...data.notices.filter(r => safeNotice(r,approved,now))];
+  const rows = [...(page===1?additional.notices:[]), ...data.notices.filter(r => (!country || r.country===country) && safeNotice(r,approved,now))];
   sources.push(...additional.sources);
   const links = [...portals].filter(([name]) => !country || name === country).map(([name,[label,href]]) => '<li>'+esc(name)+' · <a href="'+esc(href)+'">'+esc(label)+'</a></li>').join('');
   const options = [...portals.keys()].map(name => '<option'+(name === country?' selected':'')+'>'+esc(name)+'</option>').join('');
@@ -60,7 +60,7 @@ export async function countryBoard(request, db, publication, read = serveOfficia
     for (const [key,value] of Object.entries({country,region,q,page:n})) if(value) params.set(key,value);
     return '<a href="?'+esc(params)+'">'+label+'</a>';
   };
-  const jobs = rows.map(r => '<article><h3><a href="'+esc(r.sourceUrl)+'">'+esc(r.title)+'</a></h3><p>'+esc(r.employer)+' · '+esc([r.region,r.country].filter(Boolean).join(', '))+'</p><p>Closes '+esc(r.closingDate||r.closingAt.slice(0,10))+' · '+esc(r.destination||(r.sourceId==='us-nyc-dcas-open-jobs'?'Official data record':'Official notice'))+'</p><small>Last checked '+esc(new Date(r.lastSeenAt).toISOString().slice(0,10))+'</small></article>').join('');
+  const jobs = rows.map(r => '<article><h3><a href="'+esc(r.sourceUrl)+'">'+esc(r.title)+'</a></h3><p>'+esc(r.employer)+' · '+esc([...new Set([r.location,r.region,r.country].filter(Boolean))].join(', '))+'</p><p>Closes '+esc(r.closingDate||r.closingAt.slice(0,10))+' · '+esc(r.destination||(r.sourceId==='us-nyc-dcas-open-jobs'?'Official data record':'Official notice'))+'</p><small>Last checked '+esc(new Date(r.lastSeenAt).toISOString().slice(0,10))+'</small></article>').join('');
   const credits = sources.map(s=>'<p>'+esc(s.name)+' · '+esc(s.jurisdiction)+'<br>'+esc(s.attribution)+(s.credit?' · <a href="'+esc(s.credit)+'">Source and licence</a>':'')+'</p>').join('');
   const heading = country ? 'Government jobs in '+esc(country) : 'Government jobs by country';
   const nonce = crypto.randomUUID();
