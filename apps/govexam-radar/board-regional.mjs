@@ -61,12 +61,14 @@ export function selectRegional(packets,{country,region,q},now) {
     for(const row of p.rows) {
       if(!(Date.parse(row.closingAt)>now)||!row.title||!row.employer)continue;
       if (withdrawnTitle(row.title)) continue;
+      const lastSeenAt=key==='au' && row.observedAt!==undefined ? row.observedAt : p.checkedAt;
+      if(!Number.isSafeInteger(lastSeenAt)||lastSeenAt>now||now-lastSeenAt>=36*3600000) continue;
       let u;
       try{u=new URL(row.sourceUrl);}catch{continue;}
       if(key==='au' ? !queenslandDestination(u) : u.protocol!=='https:'||u.username||u.password||u.port||(key==='us'?(!/^\d{1,12}$/.test(row.id)||u.search!=='?job_id='+row.id+'&posting_type=External'):u.search)||u.hash||u.hostname!==s.host||!s.path.test(u.pathname))continue;
       if(region && String(row.region).toLowerCase()!==region.toLowerCase())continue;
       if(q && ![row.title,row.employer,row.location,row.region].join(' ').toLowerCase().includes(q.toLowerCase()))continue;
-      notices.push({...row,country:s.country,sourceId:key,lastSeenAt:p.checkedAt,destination:s.label});
+      notices.push({...row,country:s.country,sourceId:key,lastSeenAt,destination:s.label});
     }
   }
   return {notices,sources};

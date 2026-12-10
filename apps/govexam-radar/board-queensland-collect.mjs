@@ -1,5 +1,5 @@
-import {gzipSync} from 'node:zlib';
-import {rename,writeFile} from 'node:fs/promises';
+import {gzipSync,gunzipSync} from 'node:zlib';
+import {readFile,rename,writeFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
 import {fetchOfficialSource} from './source-connectors.mjs';
 import {queenslandDestination, withdrawnTitle} from './board-regional.mjs';
@@ -48,24 +48,56 @@ async function readPage(offset) {
   const result=await fetchOfficialSource({source,policyOverride:{sourceId:source.id,host,automatedCollectionEnabled:true,automationStatus:'official_employer_index',allowedPaths:[endpoint],allowedContentTypes:['text/html']},maxBytes:1500000});
   return new TextDecoder('utf-8',{fatal:true}).decode(result.bytes);
 }
-export async function scanQueensland(read=readPage,now=Date.now()) {
-  const byUrl=new Map();
-  let total;
-  for(let offset=0;total===undefined || offset<total;offset+=20){
-    const page=queenslandPage(await read(offset),offset,now);
-    if(total!==undefined && Math.abs(page.total-total)>20) throw Error('queensland_index_changed');
+async function readReliablePage(offset) {
+  for(let attempt=0;;attempt++){
+    try {return await readPage(offset);}
+    catch(error) {
+      if(attempt===2 || !/fetch failed|timeout|source_http_5\d\d|robots_access_unconfirmed_5\d\d/i.test(error.message)) throw error;
+      await new Promise(resolve=>setTimeout(resolve,(attempt+1)*5000));
+    }
+  }
+}
+export async function scanQueensland(read=readReliablePage,now=Date.now(),previous=null) {
+  const ttl=12*3600000;
+  const byUrl=new Map((previous?.rows??[]).filter(row=>now-row.observedAt<ttl && Date.parse(row.closingAt)>now).map(row=>[row.sourceUrl,row]));
+  const resume=Number.isSafeInteger(previous?.cursor) && previous.cursor>0 && previous.cursor%20===0 &&
+    previous.cycleStart<=now && now-previous.cycleStart<ttl;
+  const cycleStart=resume?previous.cycleStart:now;
+  let offset=0, next=resume?previous.cursor:20, total, pagesRead=0;
+  for(;;){
+    let page;
+    try {page=queenslandPage(await read(offset),offset,now);}
+    catch(error){
+      if(!pagesRead) throw error;
+      console.warn('Queensland scan interrupted at offset',offset,error.message);
+      break;
+    }
     total=page.total;
     for(const url of page.seen) byUrl.delete(url);
-    for(const row of page.rows) byUrl.set(row.sourceUrl,row);
+    for(const row of page.rows) byUrl.set(row.sourceUrl,{...row,observedAt:now});
+    pagesRead++;
+    if(offset%100===0) console.log('Queensland source offset',offset,'of',total);
+    if(next>=total){
+      // Every window was visited in this cycle. Discard previous-cycle rows.
+      for(const [url,row] of byUrl) if(row.observedAt<cycleStart) byUrl.delete(url);
+      offset=0;
+      break;
+    }
+    offset=next;
+    next+=20;
+    // Publish usable progress promptly, continuing from this offset next time.
+    if(!previous && pagesRead>=12) break;
   }
-  if(!byUrl.size) throw Error('queensland_no_verified_rows');
-  return {status:'ok',checkedAt:now,received:total,rows:[...byUrl.values()]};
+  return {status:offset?'partial':'ok',checkedAt:now,cycleStart,cursor:offset,received:total,rows:[...byUrl.values()]};
 }
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
-  const packet=await scanQueensland();
+  const file=process.argv[2];
+  let previous;
+  try {const encoded=await readFile(file,'utf8');previous=JSON.parse(gunzipSync(Buffer.from(encoded,'base64'),{maxOutputLength:16000000}).toString('utf8'));}
+  catch(error){if(error.code!=='ENOENT') throw error;}
+  const packet=await scanQueensland(readReliablePage,Date.now(),previous);
   const archive=gzipSync(JSON.stringify(packet)).toString('base64');
   if(archive.length>950000) throw Error('queensland_archive_budget');
-  const file=process.argv[2];
   await writeFile(file+'.tmp',archive);
   await rename(file+'.tmp',file);
   console.log({received:packet.received,published:packet.rows.length});

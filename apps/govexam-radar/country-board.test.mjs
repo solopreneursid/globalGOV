@@ -102,3 +102,19 @@ test('Queensland reads both official link formats and honours the exact withdraw
   assert.equal(queenslandPage(html,0,Date.parse(rows[0].closingAt)).rows.length,0);
   assert.throws(()=>queenslandPage(html,20,now),/range/);
 });
+
+import {scanQueensland} from './board-queensland-collect.mjs';
+test('Queensland preserves verified pages on interruption and resumes at the missing page',async()=>{
+ const now=Date.parse('2027-01-03');
+ function page(offset){
+   return 'creativecommons.org/licenses/by/3.0/au Displaying search results '+(offset+1)+'–'+(offset+20)+' of 60 matching jobs'+Array.from({length:20},(_,i)=>'<h3><a href="/jobs/QLD-'+(offset+i)+'"><span class="result-title"><strong>Nurse</strong>, Health</span></a></h3><time class="date-closes" datetime="2027-01-04T23:59:59+10:00">').join('');
+ }
+ const partial=await scanQueensland(async offset=>{if(offset===40) throw Error('fetch failed');return page(offset)},now);
+ assert.equal(partial.cursor,40);
+ assert.equal(partial.rows.length,40);
+ const seen=[];
+ const complete=await scanQueensland(async offset=>{seen.push(offset);return page(offset)},now+60000,partial);
+ assert.deepEqual(seen,[0,40]);
+ assert.equal(complete.rows.length,60);
+ assert.equal(complete.cursor,0);
+});
