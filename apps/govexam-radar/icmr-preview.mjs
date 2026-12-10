@@ -35,7 +35,7 @@ export function verifyIcmrCandidate(row,text,now){
  return {source_id:ID,source_ref:createHash("sha256").update(u.href).digest("hex").slice(0,32),title,employer,region:"ICMR institutes",source_page:u.href,closing_at:cutoff,closing_date:row.closingDate,last_seen_at:now,review_state:"official_feed_unreviewed",life_status:"open",stream:"Unclassified"};
 }
 export async function buildIcmrPreview({fetcher=fetch,sleep,now=Date.now(),extract=extractPdfText,maxDetails=2}={}){
- if(sourceRights(ID)?.commercialReuseApprovedForCurrentFields!==true||!Number.isSafeInteger(maxDetails)||maxDetails<1||maxDetails>3)throw Error("icmr_policy");
+ if(sourceRights(ID)?.commercialReuseApprovedForCurrentFields!==true||!Number.isSafeInteger(maxDetails)||maxDetails<1||maxDetails>12)throw Error("icmr_policy");
  const get=async(url,type,maxBytes)=>{const u=new URL(url),source={id:ID,url:u.href},policy={sourceId:ID,host:HOST,automatedCollectionEnabled:true,automationStatus:"documented_public_research",allowedPaths:[u.pathname],allowedContentTypes:[type]};return fetchOfficialSource({source,policyOverride:policy,fetcher,sleep,maxBytes});};
  const index=await get(INDEX,"text/html",2*1024*1024),candidates=parseIcmr(new TextDecoder("utf-8",{fatal:true}).decode(index.bytes),today(now)),rows=[],errors=[];
  const eligible=candidates.filter(r=>r.title.length<=350&&!/walk[ -]?in|interview|extension|extended|corrigendum|cancellation|result|shortlist|portal.*live shortly/i.test(r.title)&&PDF.test(new URL(r.officialUrl).pathname)&&/(?:advt|advertisement)/i.test(r.title));
