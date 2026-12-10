@@ -5,6 +5,7 @@ on:
     paths:
       - 'apps/govexam-radar/board-regional-collect.mjs'
       - 'apps/govexam-radar/board-government-careers.mjs'
+      - '.github/workflows/country-board-regional.yml'
   workflow_dispatch:
   schedule:
     - cron: '11,41 * * * *'
@@ -28,6 +29,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Install text extraction tools for official Indian notices
+        run: |
+          if ! command -v pdfinfo || ! command -v pdftotext; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends poppler-utils
+          fi
       - run: node apps/govexam-radar/board-regional-collect.mjs snapshot/board.json
       - name: Scan the English teaching feed
         id: teaching
