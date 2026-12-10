@@ -30,6 +30,7 @@ export function governmentVacancy(key, path, html, now) {
   for (const match of html.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
     const job = JSON.parse(match[1]);
     if (job['@type'] !== 'JobPosting') continue;
+    if (/\b(?:vacancy|position|advertisement)\s+(?:has\s+been\s+|is\s+)?(?:withdrawn|cancelled|canceled)\b/i.test(job.title)) return null;
     const ref = job.identifier?.value;
     const employer = job.hiringOrganization?.name;
     if (typeof ref !== 'string' || ref.replaceAll('/','-') !== path.slice(6) ||
@@ -66,18 +67,15 @@ export async function governmentCareers(key, now) {
     if (regionalSources[key].path.test(path)) paths.add(path);
   }
   const rows = [];
-  let detailError;
-  for (const path of [...paths].slice(0,8)) {
+  for (const path of [...paths].slice(0,40)) {
     try {
       const row = governmentVacancy(key,path,await readHtml(key,path),now);
       if (row) rows.push(row);
     } catch (error) {
-      if (!/^(?:source_http_(?:404|410|429|5\d\d)|robots_access_unconfirmed_5\d\d)$/.test(error.message)) throw error;
-      detailError = error;
-      if (error.message.endsWith('429') || error.message.startsWith('robots_')) break;
+      if (!/^source_http_(?:404|410)$/.test(error.message)) throw error;
     }
   }
-  if (!rows.length) throw detailError || Error('no_verified_employer_details');
+  if (!rows.length) throw Error('no_verified_employer_details');
   return rows;
 }
 
@@ -97,11 +95,17 @@ export async function edmontonCareers(now) {
   const jobs=await edmontonJson('/resource/'+id+'.json');
   if (!Array.isArray(jobs)||jobs.length>=1000) throw Error('edmonton_snapshot_incomplete');
   const rows=[];
-  for(const job of jobs.filter(r=>r.country==='Canada' && r.company==='City Of Edmonton' && r.province==='Alberta' && /^\d+$/.test(r.reqid)).sort((a,b)=>b.posted_date.localeCompare(a.posted_date)).slice(0,8)) {
+  for(const job of jobs.filter(r=>r.country==='Canada' && r.company==='City Of Edmonton' && r.province==='Alberta' && /^\d+$/.test(r.reqid)).sort((a,b)=>b.posted_date.localeCompare(a.posted_date)).slice(0,40)) {
     const u=new URL(job.url);
     const ref='CITYA000C'+job.reqid+'EXTERNALENUS';
     if(job.reference_number!==ref || u.origin!=='https://recruitment.edmonton.ca' || !regionalSources.ca.path.test(u.pathname) || u.pathname.split('/')[2]!==ref || typeof job.title!=='string' || !job.title.trim() || job.title.length>250) continue;
-    const html=await readHtml('ca',u.pathname);
+    let html;
+    try {
+      html=await readHtml('ca',u.pathname);
+    } catch (error) {
+      if (/^source_http_(?:404|410)$/.test(error.message)) continue;
+      throw error;
+    }
     if(!html.includes(ref)) continue;
     const dates=new Set();
     for(const [,m,d,y] of html.matchAll(/Closing Date:\s*(?:<[^>]+>\s*)*([a-z]{3})\s+(\d{1,2}),\s+(20\d{2})/gi)){
