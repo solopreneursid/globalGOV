@@ -53,17 +53,31 @@ export function governmentVacancy(key, path, html, now) {
 }
 
 export async function governmentCareers(key, now) {
-  const index = await readHtml(key,lists[key]);
+  let index;
+  try {
+    index = await readHtml(key,lists[key]);
+  } catch (error) {
+    if (!/^(?:source_http_|robots_access_unconfirmed_)5\d\d$/.test(error.message)) throw error;
+    await new Promise(resolve=>setTimeout(resolve,5000));
+    index = await readHtml(key,lists[key]);
+  }
   const paths = new Set();
   for (const [,path] of index.matchAll(/\bhref=["'](\/jobs\/[^"'?#]+)["']/gi)) {
     if (regionalSources[key].path.test(path)) paths.add(path);
   }
   const rows = [];
+  let detailError;
   for (const path of [...paths].slice(0,8)) {
-    const row = governmentVacancy(key,path,await readHtml(key,path),now);
-    if (row) rows.push(row);
+    try {
+      const row = governmentVacancy(key,path,await readHtml(key,path),now);
+      if (row) rows.push(row);
+    } catch (error) {
+      if (!/^(?:source_http_(?:404|410|429|5\d\d)|robots_access_unconfirmed_5\d\d)$/.test(error.message)) throw error;
+      detailError = error;
+      if (error.message.endsWith('429') || error.message.startsWith('robots_')) break;
+    }
   }
-  if (!rows.length) throw Error('no_verified_employer_details');
+  if (!rows.length) throw detailError || Error('no_verified_employer_details');
   return rows;
 }
 
