@@ -1,6 +1,8 @@
 import {readFile, writeFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
-import {buildNrwPreview} from './nrw-preview.mjs';
+import {toNrwPreviewRow, verifyNrwDetail} from './nrw-preview.mjs';
+import {probeNrw} from './germany-nrw-probe.mjs';
+import {sourceRights} from './source-rights.mjs';
 import {buildIcmrPreview} from './icmr-preview.mjs';
 import {governmentCareers,edmontonCareers} from './board-government-careers.mjs';
 import {fetchNycSnapshot,NYC_SOURCE} from './nyc-feed.mjs';
@@ -57,6 +59,40 @@ function mapped(result) {
   if (!result.sourceHealthy || result.usage.detailVerified !== result.rows.length) throw Error('no_verified_details');
   return result.rows.map(r=>({id:r.source_ref,title:r.title,employer:r.employer,region:r.source_id==='de-nrw-public-jobs'?'North Rhine-Westphalia':r.region,location:r.region,sourceUrl:r.source_page,closingAt:r.closing_at,closingDate:r.closing_date}));
 }
+// Reuse detail evidence only while the vacancy is still present with the same
+// fields in the fresh NRW index. Missing or changed entries drop immediately.
+export async function nrwRows(candidates, previous, now, verify=verifyNrwDetail, budget=24) {
+  const cached=new Map((previous?.rows ?? []).map(row=>[row.id,row]));
+  const rows=[], pending=[];
+  for(const candidate of candidates.slice(0,300)) {
+    if(candidate.region.length>120) continue;
+    const verified=toNrwPreviewRow(candidate,now);
+    const row={id:verified.source_ref,title:verified.title,employer:verified.employer,
+      region:'North Rhine-Westphalia',location:verified.region,sourceUrl:verified.source_page,
+      closingAt:verified.closing_at,closingDate:verified.closing_date};
+    const old=cached.get(row.id);
+    if(old && Number.isSafeInteger(old.detailCheckedAt) && old.detailCheckedAt<=now &&
+      now-old.detailCheckedAt<24*3600000 && Object.keys(row).every(k=>row[k]===old[k])) {
+      rows.push({...row,detailCheckedAt:old.detailCheckedAt});
+    } else {
+      pending.push({row,candidate});
+    }
+  }
+  for (const {row,candidate} of pending.slice(0,budget)) {
+    try { await verify(candidate); }
+    catch(error) {
+      if (/^(?:nrw_detail_mismatch|source_http_(?:404|410))$/.test(error.message)) continue;
+      throw error;
+    }
+    rows.push({...row,detailCheckedAt:now});
+  }
+  return rows;
+}
+async function germany(previous,now) {
+  if(!sourceRights('de-nrw-public-jobs')?.commercialReuseApprovedForCurrentFields) throw Error('nrw_policy');
+  const index=await probeNrw({now,maxPages:8});
+  return nrwRows(index.rows,previous,now);
+}
 export async function refreshRegional(previous={},now=Date.now()) {
   const sources={
     ca:()=>edmontonCareers(now),
@@ -68,7 +104,7 @@ export async function refreshRegional(previous={},now=Date.now()) {
       const result=await fetchNycSnapshot({policy,now});
       return result.rows.map(r=>({id:r.sourceRef,title:r.title,employer:r.employer,region:'New York City',location:'New York City',sourceUrl:r.sourcePage,closingAt:r.closingAt,closingDate:r.closingDate}));
     },
-    fr:()=>tours(now),de:async()=>mapped(await buildNrwPreview({now,maxPages:1,maxDetails:5})),in:async()=>mapped(await buildIcmrPreview({now,maxDetails:3}))};
+    fr:()=>tours(now),de:()=>germany(previous.de,now),in:async()=>mapped(await buildIcmrPreview({now,maxDetails:12}))};
   const packets={};
   await Promise.all(Object.entries(sources).map(async([key,collect])=>{
     try{
@@ -87,6 +123,8 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   let previous={};
   try{previous=JSON.parse(await readFile(path,'utf8'));}catch(e){if(e.code!=='ENOENT')throw e;}
   const data=await refreshRegional(previous);
-  await writeFile(path,JSON.stringify(data)+'\n');
+  const json=JSON.stringify(data)+'\n';
+  if(Buffer.byteLength(json)>950000) throw Error('regional_snapshot_oversize');
+  await writeFile(path,json);
   console.log(Object.fromEntries(Object.entries(data).map(([key,p])=>[key,{status:p.status,count:p.rows.length,reason:p.reason}])));
 }
