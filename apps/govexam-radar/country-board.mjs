@@ -41,18 +41,28 @@ export async function countryBoard(request, db, publication, read = serveOfficia
     return new Response('Invalid country or page.', {status:400});
   }
   const filters = new URLSearchParams({country,region,q,page:String(page),limit:String(pageSize)});
-  const [response, packets] = await Promise.all([
-    read(db,filters,'approved_staging',publication,{latestUkPage:true}).catch(()=>new Response(null,{status:503})),
-    regional ? regional().catch(()=>null) : Promise.resolve(null)
-  ]);
-  const data = response.ok ? await response.json() : {notices:[],sources:[],total:0};
-  const now = Date.now();
-  const sources = data.sources.filter(s => hosts.has(s.id) && s.commercialReuseApprovedForCurrentFields && (!country || s.country === country));
-  const approved = new Set(sources.map(s => s.id));
-  const additional = selectRegional(packets,{country,region,q},now);
-  // Regional selections appear ahead of the independently paged DB list on page one.
-  const rows = [...(page===1?additional.notices:[]), ...data.notices.filter(r => (!country || r.country===country) && safeNotice(r,approved,now))];
+  const packets=regional?await regional(country).catch(()=>null):null;
+  const now=Date.now();
+  const additional=selectRegional(packets,{country,region,q},now);
+  const excludeTeaching=additional.sources.some(s=>s.id==='uk');
+  const offset=(page-1)*pageSize;
+  const rows=additional.notices.slice(offset,offset+pageSize);
+  const dbOffset=Math.max(0,offset-additional.notices.length);
+  const dbPage=Math.floor(dbOffset/pageSize)+1;
+  async function readPage(n) {
+    filters.set('page',String(n));
+    const response=await read(db,filters,'approved_staging',publication,{latestUkPage:true,excludeTeaching}).catch(()=>new Response(null,{status:503}));
+    return {ok:response.ok,...(response.ok?await response.json():{sources:[],notices:[],total:0})};
+  }
+  const data=await readPage(dbPage);
+  const sources=data.sources.filter(s=>hosts.has(s.id)&&s.commercialReuseApprovedForCurrentFields&&(!country||s.country===country)&&!(excludeTeaching&&s.id==='uk-dfe-teaching-vacancies'));
+  const approved=new Set(sources.map(s=>s.id));
+  const needed=pageSize-rows.length;
+  const dbRows=data.notices.slice(dbOffset%pageSize);
+  if(dbRows.length<needed && dbPage*pageSize<data.total) dbRows.push(...(await readPage(dbPage+1)).notices);
+  rows.push(...dbRows.slice(0,needed).filter(r=>(!country||r.country===country)&&safeNotice(r,approved,now)));
   sources.push(...additional.sources);
+  const total=additional.notices.length+data.total;
   const links = [...portals].filter(([name]) => !country || name === country).map(([name,[label,href]]) => '<li>'+esc(name)+' · <a href="'+esc(href)+'">'+esc(label)+'</a></li>').join('');
   const options = [...portals.keys()].map(name => '<option'+(name === country?' selected':'')+'>'+esc(name)+'</option>').join('');
   const pageLink = (n,label) => {
@@ -60,7 +70,7 @@ export async function countryBoard(request, db, publication, read = serveOfficia
     for (const [key,value] of Object.entries({country,region,q,page:n})) if(value) params.set(key,value);
     return '<a href="?'+esc(params)+'">'+label+'</a>';
   };
-  const jobs = rows.map(r => '<article><h3><a href="'+esc(r.sourceUrl)+'">'+esc(r.title)+'</a></h3><p>'+esc(r.employer)+' · '+esc([...new Set([r.location,r.region,r.country].filter(Boolean))].join(', '))+'</p><p>Closes '+esc(r.closingDate||r.closingAt.slice(0,10))+' · '+esc(r.destination||(r.sourceId==='us-nyc-dcas-open-jobs'?'Official data record':'Official notice'))+'</p><small>Last checked '+esc(new Date(r.lastSeenAt).toISOString().slice(0,10))+'</small></article>').join('');
+  const jobs = rows.map(r => '<article data-expires="'+esc(Date.parse(r.closingAt))+'"><h3><a href="'+esc(r.sourceUrl)+'">'+esc(r.title)+'</a></h3><p>'+esc(r.employer)+' · '+esc([...new Set([r.location,r.region,r.country].filter(Boolean))].join(', '))+'</p><p>Closes '+esc(r.closingDate||r.closingAt.slice(0,10))+' · '+esc(r.destination||(r.sourceId==='us-nyc-dcas-open-jobs'?'Official data record':'Official notice'))+'</p><small>Last checked '+esc(new Date(r.lastSeenAt).toISOString().slice(0,16).replace('T',' ')+' UTC')+'</small></article>').join('');
   const credits = sources.map(s=>'<p>'+esc(s.name)+' · '+esc(s.jurisdiction)+'<br>'+esc(s.attribution)+(s.credit?' · <a href="'+esc(s.credit)+'">Source and licence</a>':'')+'</p>').join('');
   const heading = country ? 'Government jobs in '+esc(country) : 'Government jobs by country';
   const nonce = crypto.randomUUID();
@@ -70,10 +80,25 @@ export async function countryBoard(request, db, publication, read = serveOfficia
       countrySelect.form.elements.region.value = '';
       countrySelect.form.requestSubmit();
     });
+    let expiryTimer;
+    function removeExpired(){
+      clearTimeout(expiryTimer);
+      const now=Date.now();
+      let next=Infinity;
+      for(const card of document.querySelectorAll('article[data-expires]')){
+        const expires=Number(card.dataset.expires);
+        if(expires<=now) card.remove();
+        else next=Math.min(next,expires);
+      }
+      if(Number.isFinite(next)) expiryTimer=setTimeout(removeExpired,Math.min(2147483647,next-now));
+    }
+    removeExpired();
+    document.addEventListener('visibilitychange',removeExpired);
+    window.addEventListener('pageshow',removeExpired);
     window.addEventListener('pageshow', () => {
       countrySelect.value = new URLSearchParams(location.search).get('country') || '';
     });
   </script>`;
-  const html = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+heading+' · globalGOV</title><style>'+css+'</style><header><strong>globalGOV</strong><h1>'+heading+'</h1></header><main><form method="get"><label>Country<select aria-label="Country" name="country"><option value="">All countries</option>'+options+'</select></label><label>State, province or region<input name="region" maxlength="90" value="'+esc(region)+'"></label><label>Job title, employer or location<input type="search" name="q" maxlength="60" value="'+esc(q)+'"></label><button>Search jobs</button></form><section><h2>Current vacancies</h2><p>Selected notices from the latest accepted sources.</p>'+(jobs||'<p>'+(response.ok?'No matching verified vacancies.':'Vacancy data is temporarily unavailable.')+' See the official portals below.</p>')+'<nav aria-label="Results pages">'+(page>1?pageLink(page-1,'Previous'):'')+(page*pageSize<data.total?pageLink(page+1,'Next'):'')+'</nav></section><section><h2>Official job portals</h2><ul>'+links+'</ul></section></main><footer>'+credits+'<p>Confirm the closing time and application requirements in the official notice.</p></footer>'+filterScript+'</html>';
-  return new Response(request.method==='HEAD'?null:html,{status:response.ok||additional.notices.length?200:503,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Robots-Tag':'noindex, nofollow','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"}});
+  const html = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+heading+' · globalGOV</title><style>'+css+'</style><header><strong>globalGOV</strong><h1>'+heading+'</h1></header><main><form method="get"><label>Country<select aria-label="Country" name="country"><option value="">All countries</option>'+options+'</select></label><label>State, province or region<input name="region" maxlength="90" value="'+esc(region)+'"></label><label>Job title, employer or location<input type="search" name="q" maxlength="60" value="'+esc(q)+'"></label><button>Search jobs</button></form><section><h2>Current vacancies</h2><p>'+esc(total)+' matching listings from participating authorities.</p>'+(jobs||'<p>'+(data.ok?'No matching verified vacancies.':'Vacancy data is temporarily unavailable.')+' See the official portals below.</p>')+'<nav aria-label="Results pages">'+(page>1?pageLink(page-1,'Previous'):'')+(page*pageSize<total?pageLink(page+1,'Next'):'')+'</nav></section><section><h2>Official job portals</h2><ul>'+links+'</ul></section></main><footer>'+credits+'<p>Confirm the closing time and application requirements in the official notice.</p></footer>'+filterScript+'</html>';
+  return new Response(request.method==='HEAD'?null:html,{status:data.ok||additional.notices.length?200:503,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Robots-Tag':'noindex, nofollow','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"}});
 }

@@ -66,7 +66,7 @@ export async function refreshRegional(previous={},now=Date.now()) {
       const policy=sourceAutomationPolicy(NYC_SOURCE);
       if (!policy?.commercialReuseApproved) throw Error('nyc_policy_unconfirmed');
       const result=await fetchNycSnapshot({policy,now});
-      return result.rows.slice(0,20).map(r=>({id:r.sourceRef,title:r.title,employer:r.employer,region:'New York City',location:'New York City',sourceUrl:r.sourcePage,closingAt:r.closingAt,closingDate:r.closingDate}));
+      return result.rows.map(r=>({id:r.sourceRef,title:r.title,employer:r.employer,region:'New York City',location:'New York City',sourceUrl:r.sourcePage,closingAt:r.closingAt,closingDate:r.closingDate}));
     },
     fr:()=>tours(now),de:async()=>mapped(await buildNrwPreview({now,maxPages:1,maxDetails:5})),in:async()=>mapped(await buildIcmrPreview({now,maxDetails:3}))};
   const packets={};

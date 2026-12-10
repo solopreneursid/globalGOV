@@ -66,3 +66,23 @@ test('ministry detail requires a matching reference, employer and consistent fut
   assert.equal(read().closingDate,'2026-12-17');
   for(const change of [{identifier:{value:'MOJ/999'}},{validThrough:'2026-12-16'},{validThrough:'2026-11-30'},{hiringOrganization:{name:'Unknown'}}]) assert.equal(read(change),null);
 });
+
+import {scanTeaching} from './board-teaching-collect.mjs';
+test('teaching generations require every requested page and deduplicate overlapping listings',async()=>{
+  const now=Date.parse('2026-12-01');
+  const item=n=>({'@type':'JobPosting',title:'Teacher '+n,hiringOrganization:{name:'School'},datePosted:'2026-11-30',validThrough:'2026-12-12T09:00:00Z',url:'https://teaching-vacancies.service.gov.uk/jobs/'+n});
+  const page=(n)=>({payload:{meta:{count:3,totalPages:2},links:{self:'https://teaching-vacancies.service.gov.uk/api/v1/jobs.json?page='+n},data:(n===1?[1,2]:[2]).map(item)}});
+  assert.equal((await scanTeaching(async n=>page(n),now)).rows.length,2);
+  await assert.rejects(scanTeaching(async n=>n===2?{error:'http_503'}:page(n),now),/503/);
+});
+test('country search paginates the entire teaching packet and omits expired jobs',async()=>{
+  const now=Date.now();
+  const rows=Array.from({length:46},(_,i)=>({...row,title:'Teacher '+i,sourceUrl:row.sourceUrl+i,closingAt:new Date(now+(i===45?-1:86400000)).toISOString()}));
+  const r=await countryBoard(new Request('https://board.test/jobs?country=United+Kingdom&page=3'),{},null,
+    async(db,params,scope,pub,options)=>{assert.equal(options.excludeTeaching,true);return Response.json({sources:[],notices:[],total:0})},
+    async()=>({uk:{checkedAt:now,rows}}));
+  const html=await r.text();
+  assert.equal((html.match(/<article /g)||[]).length,5);
+  assert.match(html,/Teacher 44/);
+  assert.doesNotMatch(html,/Teacher 45|>Next</);
+});

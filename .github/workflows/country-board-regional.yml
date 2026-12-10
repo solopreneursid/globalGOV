@@ -2,14 +2,14 @@ name: Refresh verified regional preview listings
 on:
   workflow_dispatch:
   schedule:
-    - cron: '26 1,13 * * *'
+    - cron: '11,41 * * * *'
 concurrency:
   group: country-board-regional-snapshot
   cancel-in-progress: false
 jobs:
   collect:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 18
     permissions:
       contents: write
     steps:
@@ -24,12 +24,17 @@ jobs:
         with:
           node-version: '24'
       - run: node apps/govexam-radar/board-regional-collect.mjs snapshot/board.json
+      - name: Scan the English teaching feed
+        id: teaching
+        continue-on-error: true
+        run: node apps/govexam-radar/board-teaching-collect.mjs snapshot/teaching.base64
       - name: Publish accepted source generations
         working-directory: snapshot
         run: |
           git config user.name github-actions[bot]
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
           git add board.json
+          if test -f teaching.base64; then git add teaching.base64; fi
           if ! git diff --cached --quiet; then
             git commit -m "Refresh verified regional preview observations"
             git push origin HEAD:data/board-preview
@@ -38,6 +43,7 @@ jobs:
         run: |
           node --input-type=module <<'JS'
           import {readFileSync} from 'node:fs';
+          if('${{ steps.teaching.outcome }}' !== 'success') throw Error('Teaching scan failed. The last accepted generation was retained.');
           const snapshot=JSON.parse(readFileSync('snapshot/board.json','utf8'));
           for(const key of ['au','ca','de','fr','in','nz','us']){
             if(snapshot[key].status!=='ok') throw Error(key+' refresh failed: '+snapshot[key].reason);

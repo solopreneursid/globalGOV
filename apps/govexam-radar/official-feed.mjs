@@ -82,7 +82,7 @@ async function digest(value){
 // Strict redirect validation: upstream HTTP 30x was previously collapsed into
 // 'network_error' because fetch was configured with redirect:'error'.
 // Follow at most one same-origin redirect for this fixed official API path.
-async function boundedOfficialFetch(page,fetcher=fetch){
+export async function boundedOfficialFetch(page,fetcher=fetch){
  const original=new URL(DFE_SOURCE.api);original.searchParams.set("page",String(page));
  let target=original.toString();
  for(let attempt=0;attempt<2;attempt++){
@@ -209,7 +209,7 @@ export async function ingestDfE(db,fetcher=fetch,clock=Date.now(),meta={}){
 }
 // Multi-source public notice query: government public employment and publicly funded education
 // remain distinguishable in both metadata and each individual record.
-export async function serveOfficialNotices(db,params,scope="research",publication=null,{latestUkPage=false}={}){
+export async function serveOfficialNotices(db,params,scope="research",publication=null,{latestUkPage=false,excludeTeaching=false}={}){
  if(!db)return json({error:"not_configured",notices:[]},503);
  // Scope is a server-side Worker argument, never a public request parameter.
  if(!["research","uk_only_release_preview","approved_staging"].includes(scope))
@@ -262,7 +262,8 @@ export async function serveOfficialNotices(db,params,scope="research",publicatio
   }
   // The country board presents the last fully accepted UK page. An interrupted
   // batch has a different observation timestamp and cannot enter this view.
-  if(latestUkPage){
+  if(excludeTeaching){where.push("source_id!=?");bind.push(DFE_SOURCE.id);}
+  else if(latestUkPage){
    where.push("(source_id!=? OR (last_seen_at>=? AND last_seen_at=(SELECT last_success_at FROM source_feed_cursors WHERE source_id=?) AND EXISTS (SELECT 1 FROM source_ingest_runs a WHERE a.source_id=? AND a.state='ok' AND a.started_at<=official_job_notices.last_seen_at AND a.finished_at>=official_job_notices.last_seen_at)))");
    bind.push(DFE_SOURCE.id,Date.now()-36*3600000,DFE_SOURCE.id,DFE_SOURCE.id);
   }

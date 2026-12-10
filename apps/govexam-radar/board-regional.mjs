@@ -1,5 +1,6 @@
 const snapshotUrl='https://api.github.com/repos/solopreneursid/globalGOV/contents/board.json?ref=data%2Fboard-preview';
 export const regionalSources={
+  uk:{country:'United Kingdom',name:'Department for Education',jurisdiction:'England',label:'Official vacancy',attribution:'Contains public sector information licensed under the Open Government Licence v3.0 · Department for Education',credit:'https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/',host:'teaching-vacancies.service.gov.uk',path:/^\/jobs\/[^/]+$/},
   ca:{country:'Canada',name:'City of Edmonton',jurisdiction:'Alberta',label:'Official vacancy',attribution:'Contains information provided by the City of Edmonton under its Open Data Terms of Use. Selected factual fields.',credit:'https://data.edmonton.ca/d/7kmt-35ac',host:'recruitment.edmonton.ca',path:/^\/job\/CITYA000C\d+EXTERNALENUS\/[A-Za-z0-9-]+$/},
   au:{country:'Australia',name:'Queensland Government SmartJobs',jurisdiction:'Queensland',label:'Official vacancy',attribution:'State of Queensland · selected job facts · CC BY 3.0 AU',credit:'https://creativecommons.org/licenses/by/3.0/au/',host:'smartjobs.qld.gov.au',path:/^\/jobs\/QLD-[A-Za-z0-9-]+$/},
   nz:{country:'New Zealand',name:'Ministry of Justice',jurisdiction:'New Zealand',label:'Official vacancy',attribution:'© Crown Copyright · NZ Ministry of Justice · selected job facts · CC BY 4.0',credit:'https://www.justice.govt.nz/about-this-site/copyright/',host:'apply.justice.govt.nz',path:/^\/jobs\/MOJ-[A-Za-z0-9-]+$/},
@@ -8,19 +9,45 @@ export const regionalSources={
   de:{country:'Germany',name:'Karriere.NRW',jurisdiction:'North Rhine-Westphalia',label:'Official vacancy data record',attribution:'Land Nordrhein-Westfalen / Karriere.NRW · Datenlizenz Deutschland – Namensnennung 2.0 · Selected factual fields',credit:'https://www.govdata.de/dl-de/by-2-0',host:'api.karriere.nrw',path:/^\/v1\.0\/opennrw\/stellenausschreibungen\/[a-f0-9-]{36}\/$/},
   in:{country:'India',name:'Indian Council of Medical Research',jurisdiction:'Participating ICMR institutes',label:'Official advertisement (PDF)',attribution:'Indian Council of Medical Research · original recruitment notices',credit:'https://www.icmr.gov.in/employment-opportunities',host:'www.icmr.gov.in',path:/^\/icmrobject\/uploads\/Recruitment\/[a-z0-9_.-]+\.pdf$/i}
 };
-export async function loadRegional() {
+async function loadOtherRegions() {
   const response=await fetch(snapshotUrl,{headers:{Accept:'application/vnd.github.raw+json','User-Agent':'globalGOV-job-board'},redirect:'manual',signal:AbortSignal.timeout(6000),cf:{cacheTtlByStatus:{'200-299':300,'400-599':0},cacheEverything:true}});
   if(!response.ok) throw Error('regional_snapshot_unavailable');
   const body=await response.text();
-  if(body.length>150000) throw Error('regional_snapshot_oversize');
+  if(body.length>950000) throw Error('regional_snapshot_oversize');
   return JSON.parse(body);
+}
+async function loadTeaching() {
+  const url=snapshotUrl.replace('/board.json?', '/teaching.base64?');
+  const response=await fetch(url,{headers:{Accept:'application/vnd.github.raw+json','User-Agent':'globalGOV-job-board'},redirect:'manual',signal:AbortSignal.timeout(8000),cf:{cacheTtlByStatus:{'200-299':300,'400-599':0},cacheEverything:true}});
+  if(!response.ok) throw Error('teaching_archive_unavailable');
+  const encoded=await response.text();
+  if(encoded.length>950000) throw Error('teaching_archive_oversize');
+  const bytes=Uint8Array.from(atob(encoded),ch=>ch.charCodeAt(0));
+  const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
+  let size=0,text='';
+  const decoder=new TextDecoder('utf-8',{fatal:true});
+  for(;;){
+    const {value,done}=await reader.read();
+    if(done) break;
+    size+=value.byteLength;
+    if(size>16000000){await reader.cancel();throw Error('teaching_catalogue_oversize');}
+    text+=decoder.decode(value,{stream:true});
+  }
+  return JSON.parse(text+decoder.decode());
+}
+export async function loadRegional(country='') {
+  const [other,uk]=await Promise.all([
+    country==='United Kingdom'?{}:loadOtherRegions().catch(()=>({})),
+    !country||country==='United Kingdom'?loadTeaching().catch(()=>null):null
+  ]);
+  return uk?{...other,uk}:other;
 }
 export function selectRegional(packets,{country,region,q},now) {
   const notices=[],sources=[];
-  for(const [key,s] of Object.entries(regionalSources)){
+  for(const [key,s] of Object.entries(regionalSources).sort(([a],[b])=>Number(a==='uk')-Number(b==='uk'))){
     if(country && s.country!==country) continue;
     const p=packets?.[key];
-    if(!p||!Number.isSafeInteger(p.checkedAt)||p.checkedAt>now||now-p.checkedAt>=36*3600000||!Array.isArray(p.rows)||p.rows.length>100)continue;
+    if(!p||!Number.isSafeInteger(p.checkedAt)||p.checkedAt>now||now-p.checkedAt>=36*3600000||!Array.isArray(p.rows)||p.rows.length>(key==='uk'?25000:key==='us'?5000:100))continue;
     sources.push({...s,id:key,checkedAt:p.checkedAt});
     for(const row of p.rows) {
       if(!(Date.parse(row.closingAt)>now)||!row.title||!row.employer)continue;
