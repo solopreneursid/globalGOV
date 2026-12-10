@@ -56,3 +56,13 @@ test('Tours accepts both official application paths and removes campaign paramet
     assert.equal(notices[0].sourceUrl, 'https://jobaffinity.fr' + path);
   }
 });
+
+import {governmentVacancy} from './board-government-careers.mjs';
+test('ministry detail requires a matching reference, employer and consistent future deadline',()=>{
+  const now=Date.parse('2026-12-01');
+  const job={'@type':'JobPosting',identifier:{value:'MOJ/12345'},hiringOrganization:{name:'NZ Ministry of Justice'},
+    title:'Court officer',description:'Applications close on 17 December 2026',datePosted:'2026-11-28',validThrough:'2026-12-17'};
+  const read=(changes={})=>governmentVacancy('nz','/jobs/MOJ-12345','<script type="application/ld+json">'+JSON.stringify({...job,...changes})+'</script>',now);
+  assert.equal(read().closingDate,'2026-12-17');
+  for(const change of [{identifier:{value:'MOJ/999'}},{validThrough:'2026-12-16'},{validThrough:'2026-11-30'},{hiringOrganization:{name:'Unknown'}}]) assert.equal(read(change),null);
+});
