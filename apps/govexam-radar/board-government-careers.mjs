@@ -6,7 +6,7 @@ const lists = {
   nz: '/jobtools/jncustomsearch.searchResults?in_jobDate=All&in_organid=18808'
 };
 
-async function readHtml(key, path) {
+async function fetchHtml(key, path) {
   const host = regionalSources[key].host;
   const url = new URL(path, 'https://' + host);
   const result = await fetchOfficialSource({
@@ -15,6 +15,18 @@ async function readHtml(key, path) {
       allowedPaths:[url.pathname], allowedContentTypes:['text/html']}
   });
   return new TextDecoder('utf-8',{fatal:true}).decode(result.bytes);
+}
+
+async function readHtml(key,path) {
+  try {
+    return await fetchHtml(key,path);
+  } catch(error) {
+    const transient=error.message==='fetch failed' || error.name==='TimeoutError' ||
+      /^(?:source_http_|robots_access_unconfirmed_)5\d\d$/.test(error.message);
+    if(!transient) throw error;
+    await new Promise(resolve=>setTimeout(resolve,5000));
+    return fetchHtml(key,path);
+  }
 }
 
 const months = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ');
@@ -54,14 +66,7 @@ export function governmentVacancy(key, path, html, now) {
 }
 
 export async function governmentCareers(key, now) {
-  let index;
-  try {
-    index = await readHtml(key,lists[key]);
-  } catch (error) {
-    if (!/^(?:source_http_|robots_access_unconfirmed_)5\d\d$/.test(error.message)) throw error;
-    await new Promise(resolve=>setTimeout(resolve,5000));
-    index = await readHtml(key,lists[key]);
-  }
+  const index=await readHtml(key,lists[key]);
   const paths = new Set();
   for (const [,path] of index.matchAll(/\bhref=["'](\/jobs\/[^"'?#]+)["']/gi)) {
     if (regionalSources[key].path.test(path)) paths.add(path);
