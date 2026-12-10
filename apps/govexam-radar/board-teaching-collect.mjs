@@ -10,13 +10,16 @@ export async function scanTeaching(fetchPage=boundedOfficialFetch, now=Date.now(
   if(first.error) throw Error(first.error);
   const {count,totalPages}=first.payload?.meta??{};
   if(!Number.isSafeInteger(count)||count<0||count>25000||!Number.isSafeInteger(totalPages)||totalPages<0||totalPages>250) throw Error('teaching_page_budget');
-  const byUrl=new Map(), conflicts=new Set();
+  const byUrl=new Map(), conflicts=new Set(), pageSignatures=new Set();
   let received=0;
   function accept(result,page) {
     const p=result.payload;
     if(result.error) throw Error(result.error);
     if(p?.links?.self!==DFE_SOURCE.api+'?page='+page || !Number.isSafeInteger(p.meta?.totalPages) || Math.abs(p.meta.totalPages-totalPages)>1) throw Error('teaching_page_identity');
     const parsed=parseOfficialFeed(p,now);
+    const signature=JSON.stringify(p.data.map(job=>job?.url));
+    if(pageSignatures.has(signature) || (page<totalPages && !parsed.received)) throw Error('teaching_repeated_or_empty_page');
+    pageSignatures.add(signature);
     received+=parsed.received;
     for(const job of parsed.valid) {
       const u=new URL(job.sourcePage);
