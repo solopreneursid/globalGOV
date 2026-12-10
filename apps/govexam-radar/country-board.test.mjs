@@ -88,3 +88,17 @@ test('country search paginates the entire teaching packet and omits expired jobs
   assert.match(html,/Teacher 44/);
   assert.doesNotMatch(html,/Teacher 45|>Next</);
 });
+
+import {queenslandPage} from './board-queensland-collect.mjs';
+test('Queensland reads both official link formats and honours the exact withdrawal and deadline',()=>{
+  const card=(href,title)=>'<h3><a href="'+href+'"><span class="result-title"><strong>'+title+'</strong>, Queensland Health</span></a></h3><time class="date-closes" datetime="2027-01-04T23:59:59+10:00"> closes 04-Jan-2027</time>';
+  const html='creativecommons.org/licenses/by/3.0/au Displaying search results <strong>1–3</strong> of 3 matching jobs'+
+    card('/jobs/QLD-123','Nurse')+card('jncustomsearch.viewFullSingle?in_organid=14904&amp;in_jnCounter=234','Physician')+card('/jobs/QLD-456','Officer VACANCY WITHDRAWN');
+  const now=Date.parse('2027-01-04T12:00:00Z');
+  const {rows}=queenslandPage(html,0,now);
+  assert.deepEqual(rows.map(r=>r.title),['Nurse','Physician']);
+  const {notices}=selectRegional({au:{checkedAt:now,rows}}, {}, now);
+  assert.equal(notices.length,2);
+  assert.equal(queenslandPage(html,0,Date.parse(rows[0].closingAt)).rows.length,0);
+  assert.throws(()=>queenslandPage(html,20,now),/range/);
+});
