@@ -211,7 +211,7 @@ jobs:
             -e POSTGRES_DB=globalgov \
             -p 5432:5432 postgres:17-alpine
           for attempt in $(seq 1 30); do
-            if docker exec globalgov-schema-test pg_isready -U globalgov -d globalgov; then
+            if docker exec globalgov-schema-test pg_isready -h 127.0.0.1 -U globalgov -d globalgov; then
               exit 0
             fi
             sleep 2
