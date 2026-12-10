@@ -47,10 +47,11 @@ export function selectRegional(packets,{country,region,q},now) {
   for(const [key,s] of Object.entries(regionalSources).sort(([a],[b])=>Number(a==='uk')-Number(b==='uk'))){
     if(country && s.country!==country) continue;
     const p=packets?.[key];
-    if(!p||!Number.isSafeInteger(p.checkedAt)||p.checkedAt>now||now-p.checkedAt>=36*3600000||!Array.isArray(p.rows)||p.rows.length>(key==='uk'?25000:key==='us'?5000:100))continue;
+    if(!p||!Number.isSafeInteger(p.checkedAt)||p.checkedAt>now||now-p.checkedAt>=36*3600000||!Array.isArray(p.rows)||p.rows.length>(key==='uk'?25000:key==='us'?5000:key==='de'?300:100))continue;
     sources.push({...s,id:key,checkedAt:p.checkedAt});
     for(const row of p.rows) {
       if(!(Date.parse(row.closingAt)>now)||!row.title||!row.employer)continue;
+      if (/\b(?:vacancy|position|advertisement)\s+(?:has\s+been\s+|is\s+)?(?:withdrawn|cancelled|canceled)\b/i.test(row.title)) continue;
       let u;
       try{u=new URL(row.sourceUrl);}catch{continue;}
       if(u.protocol!=='https:'||u.username||u.password||u.port||(key==='us'?(!/^\d{1,12}$/.test(row.id)||u.search!=='?job_id='+row.id+'&posting_type=External'):u.search)||u.hash||u.hostname!==s.host||!s.path.test(u.pathname))continue;

@@ -64,6 +64,8 @@ test('ministry detail requires a matching reference, employer and consistent fut
     title:'Court officer',description:'Applications close on 17 December 2026',datePosted:'2026-11-28',validThrough:'2026-12-17'};
   const read=(changes={})=>governmentVacancy('nz','/jobs/MOJ-12345','<script type="application/ld+json">'+JSON.stringify({...job,...changes})+'</script>',now);
   assert.equal(read().closingDate,'2026-12-17');
+  assert.equal(read({title:'Support Officer VACANCY WITHDRAWN'}),null);
+  assert.equal(read({title:'Withdrawal Services Officer'}).title,'Withdrawal Services Officer');
   for(const change of [{identifier:{value:'MOJ/999'}},{validThrough:'2026-12-16'},{validThrough:'2026-11-30'},{hiringOrganization:{name:'Unknown'}}]) assert.equal(read(change),null);
 });
 

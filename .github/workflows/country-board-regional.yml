@@ -1,5 +1,10 @@
 name: Refresh verified regional preview listings
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/govexam-radar/board-regional-collect.mjs'
+      - 'apps/govexam-radar/board-government-careers.mjs'
   workflow_dispatch:
   schedule:
     - cron: '11,41 * * * *'
