@@ -72,7 +72,10 @@ export async function countryBoard(request, db, publication, read = serveOfficia
   };
   const jobs = rows.map(r => '<article data-expires="'+esc(Date.parse(r.closingAt))+'"><h3><a href="'+esc(r.sourceUrl)+'">'+esc(r.title)+'</a></h3><p>'+esc(r.employer)+' · '+esc([...new Set([r.location,r.region,r.country].filter(Boolean))].join(', '))+'</p><p>Closes '+esc(r.closingDate||r.closingAt.slice(0,10))+' · '+esc(r.destination||(r.sourceId==='us-nyc-dcas-open-jobs'?'Official data record':'Official notice'))+'</p><small>Last checked '+esc(new Date(r.lastSeenAt).toISOString().slice(0,16).replace('T',' ')+' UTC')+'</small></article>').join('');
   const credits = sources.map(s=>'<p>'+esc(s.name)+' · '+esc(s.jurisdiction)+'<br>'+esc(s.attribution)+(s.credit?' · <a href="'+esc(s.credit)+'">Source and licence</a>':'')+'</p>').join('');
-  const coverage = country ? [...new Set(sources.map(s=>s.name).filter(Boolean))] : [];
+  const matchingRegional = new Set(additional.notices.map(row=>row.sourceId));
+  const coverage = country ? [...new Set(sources.filter(source=>
+    matchingRegional.has(source.id) || (data.total>0 && approved.has(source.id))
+  ).map(source=>source.name).filter(Boolean))] : [];
   const countLabel = total===1 ? 'matching listing' : 'matching listings';
   const countText = total+' '+countLabel+(coverage.length?' from '+coverage.join(', '):' from participating authorities')+'.';
   const stale = country && packets && Object.entries(packets).some(([key,p])=>
