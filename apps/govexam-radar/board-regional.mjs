@@ -16,8 +16,9 @@ async function loadOtherRegions() {
   if(body.length>950000) throw Error('regional_snapshot_oversize');
   return JSON.parse(body);
 }
-async function loadTeaching() {
-  const url=snapshotUrl.replace('/board.json?', '/teaching.base64?');
+async function loadArchive(file) {
+  const branch=file==='queensland'?'data%2Fqueensland-preview':'data%2Fboard-preview';
+  const url=snapshotUrl.replace('board.json?ref=data%2Fboard-preview',file+'.base64?ref='+branch);
   const response=await fetch(url,{headers:{Accept:'application/vnd.github.raw+json','User-Agent':'globalGOV-job-board'},redirect:'manual',signal:AbortSignal.timeout(8000),cf:{cacheTtlByStatus:{'200-299':300,'400-599':0},cacheEverything:true}});
   if(!response.ok) throw Error('teaching_archive_unavailable');
   const encoded=await response.text();
@@ -36,25 +37,33 @@ async function loadTeaching() {
   return JSON.parse(text+decoder.decode());
 }
 export async function loadRegional(country='') {
-  const [other,uk]=await Promise.all([
+  const [other,uk,au]=await Promise.all([
     country==='United Kingdom'?{}:loadOtherRegions().catch(()=>({})),
-    !country||country==='United Kingdom'?loadTeaching().catch(()=>null):null
+    !country||country==='United Kingdom'?loadArchive('teaching').catch(()=>null):null,
+    !country||country==='Australia'?loadArchive('queensland').catch(()=>null):null
   ]);
-  return uk?{...other,uk}:other;
+  return {...other,...(uk?{uk}:{}),...(au && au.checkedAt<=Date.now() && Date.now()-au.checkedAt<36*3600000?{au}:{})};
+}
+export const withdrawnTitle=title=>/\b(?:vacancy|position|advertisement)\s+(?:has\s+been\s+|is\s+)?(?:withdrawn|cancelled|canceled)\b/i.test(title);
+export function queenslandDestination(url) {
+  if(url.origin!=='https://smartjobs.qld.gov.au'||url.username||url.password||url.hash) return false;
+  if(!url.search) return regionalSources.au.path.test(url.pathname);
+  return url.pathname==='/jobtools/jncustomsearch.viewFullSingle' &&
+    /^\?in_organid=14904&in_jnCounter=\d{1,12}$/.test(url.search);
 }
 export function selectRegional(packets,{country,region,q},now) {
   const notices=[],sources=[];
   for(const [key,s] of Object.entries(regionalSources).sort(([a],[b])=>Number(a==='uk')-Number(b==='uk'))){
     if(country && s.country!==country) continue;
     const p=packets?.[key];
-    if(!p||!Number.isSafeInteger(p.checkedAt)||p.checkedAt>now||now-p.checkedAt>=36*3600000||!Array.isArray(p.rows)||p.rows.length>(key==='uk'?25000:key==='us'?5000:key==='de'?300:100))continue;
+    if(!p||!Number.isSafeInteger(p.checkedAt)||p.checkedAt>now||now-p.checkedAt>=36*3600000||!Array.isArray(p.rows)||p.rows.length>(key==='uk'?25000:key==='us'?5000:key==='de'?300:key==='au'?6000:100))continue;
     sources.push({...s,id:key,checkedAt:p.checkedAt});
     for(const row of p.rows) {
       if(!(Date.parse(row.closingAt)>now)||!row.title||!row.employer)continue;
-      if (/\b(?:vacancy|position|advertisement)\s+(?:has\s+been\s+|is\s+)?(?:withdrawn|cancelled|canceled)\b/i.test(row.title)) continue;
+      if (withdrawnTitle(row.title)) continue;
       let u;
       try{u=new URL(row.sourceUrl);}catch{continue;}
-      if(u.protocol!=='https:'||u.username||u.password||u.port||(key==='us'?(!/^\d{1,12}$/.test(row.id)||u.search!=='?job_id='+row.id+'&posting_type=External'):u.search)||u.hash||u.hostname!==s.host||!s.path.test(u.pathname))continue;
+      if(key==='au' ? !queenslandDestination(u) : u.protocol!=='https:'||u.username||u.password||u.port||(key==='us'?(!/^\d{1,12}$/.test(row.id)||u.search!=='?job_id='+row.id+'&posting_type=External'):u.search)||u.hash||u.hostname!==s.host||!s.path.test(u.pathname))continue;
       if(region && String(row.region).toLowerCase()!==region.toLowerCase())continue;
       if(q && ![row.title,row.employer,row.location,row.region].join(' ').toLowerCase().includes(q.toLowerCase()))continue;
       notices.push({...row,country:s.country,sourceId:key,lastSeenAt:p.checkedAt,destination:s.label});
