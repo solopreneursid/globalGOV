@@ -1,0 +1,38 @@
+name: Refresh Queensland SmartJobs archive
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/govexam-radar/board-queensland-collect.mjs'
+      - '.github/workflows/queensland-board.yml'
+  workflow_dispatch:
+  schedule:
+    - cron: '7,37 * * * *'
+concurrency:
+  group: queensland-preview-snapshot
+  cancel-in-progress: false
+jobs:
+  collect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 28
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: data/queensland-preview
+          path: snapshot
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node apps/govexam-radar/board-queensland-collect.mjs snapshot/queensland.base64
+      - working-directory: snapshot
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add queensland.base64
+          git commit -m "Refresh Queensland vacancies"
+          git push origin HEAD:data/queensland-preview
